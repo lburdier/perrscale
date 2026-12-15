@@ -1,0 +1,29 @@
+<UserControl x:Class="PerrScale.App.Pages.FilePane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Background="Transparent" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
+        <DockPanel>
+            <TextBlock x:Name="Heading" DockPanel.Dock="Top" Style="{StaticResource H2}" Margin="0,0,0,10" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            <DockPanel DockPanel.Dock="Top">
+                <Button x:Name="Up" DockPanel.Dock="Left" Content="↑" Click="OnUp" Padding="11,6" Margin="0,0,6,0" ToolTip="Dossier parent" AutomationProperties.Name="Dossier parent"/>
+                <TextBox x:Name="PathBox" KeyDown="OnPathKey" AutomationProperties.Name="Chemin du dossier"/>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                <Button Content="actualiser" Click="OnRefresh" Padding="11,6" FontSize="13" Margin="0,0,6,0"/>
+                <StackPanel x:Name="WriteTools" Orientation="Horizontal">
+                    <Button Content="nouveau dossier" Click="OnNewFolder" Padding="11,6" FontSize="13" Margin="0,0,6,0"/>
+                    <Button Content="renommer" Click="OnRename" Padding="11,6" FontSize="13" Margin="0,0,6,0"/>
+                    <Button Content="supprimer" Click="OnDelete" Padding="11,6" FontSize="13" Style="{StaticResource Danger}"/>
+                </StackPanel>
+            </StackPanel>
+            <TextBlock x:Name="Message" DockPanel.Dock="Bottom" Foreground="{DynamicResource Bad}" FontSize="12.5" Margin="0,8,0,0" Visibility="Collapsed"/>
+            <ListView x:Name="List" Margin="0,8,0,0" MouseDoubleClick="OnOpen" KeyDown="OnListKey" SelectionMode="Extended">
+                <ListView.View><GridView>
+                    <GridViewColumn Header="nom" Width="230"><GridViewColumn.CellTemplate><DataTemplate>
+                        <TextBlock Text="{Binding Label}" FontWeight="{Binding Weight}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
+                    </DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
+                    <GridViewColumn Header="taille" Width="72" DisplayMemberBinding="{Binding Size}"/>
+                    <GridViewColumn Header="modifié" Width="108" DisplayMemberBinding="{Binding Modified}"/>
+                </GridView></ListView.View>
+            </ListView>
+        </DockPanel>
+    </Border>
+</UserControl>

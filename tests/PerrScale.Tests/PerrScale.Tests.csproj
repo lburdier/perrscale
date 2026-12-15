@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Compilée avant les tests, qui lancent le vrai exécutable. -->
+    <ProjectReference Include="..\..\src\PerrScale.App\PerrScale.App.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\..\src\PerrScale.Core\PerrScale.Core.csproj" />
+    <ProjectReference Include="..\..\src\PerrScale.Server\PerrScale.Server.csproj" />
+    <ProjectReference Include="..\..\src\PerrScale.Host\PerrScale.Host.csproj" />
+    <ProjectReference Include="..\..\src\PerrScale.Client\PerrScale.Client.csproj" />
+    <ProjectReference Include="..\..\src\PerrScale.Service\PerrScale.Service.csproj" />
+  </ItemGroup>
+</Project>

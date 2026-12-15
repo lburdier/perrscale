@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PerrScale.Core\PerrScale.Core.csproj" />
+    <ProjectReference Include="..\PerrScale.Desktop\PerrScale.Desktop.csproj" />
+  </ItemGroup>
+</Project>

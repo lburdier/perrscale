@@ -1,0 +1,28 @@
+# Installation sans Docker : /etc/systemd/system/perrscale.service
+[Unit]
+Description=Serveur PerrScale (signalisation, relais, STUN)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/perrscale
+ExecStart=/opt/perrscale/PerrScale.Server
+# Contient PerrScale__AccessKey=… ; lisible par root seulement (chmod 600)
+EnvironmentFile=/etc/perrscale.env
+Environment=Urls=http://127.0.0.1:5080
+Environment=PerrScale__TrustForwardedHeaders=true
+# L'exécutable autonome décompresse ses bibliothèques ici
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/cache/perrscale
+CacheDirectory=perrscale
+DynamicUser=yes
+Restart=always
+RestartSec=3
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,102 @@
+<Window x:Class="PerrScale.App.Windows.RenderWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App" xmlns:p="clr-namespace:PerrScale.App.Pages"
+        Style="{StaticResource Shell}" Icon="/PerrScale;component/Assets/perrscale.ico" Width="940" Height="760" MinWidth="780" MinHeight="520" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,14,24,24">
+            <a:TightText x:Name="Heading" Text="Rendu" Size="62" Margin="0,0,0,20"/>
+
+            <HeaderedContentControl Style="{StaticResource Section}" Header="projet">
+                <StackPanel>
+                    <ComboBox x:Name="Origin" SelectionChanged="OnChoice" AutomationProperties.Name="Origine du projet">
+                        <ComboBoxItem Content="Un projet de cet ordinateur" IsSelected="True"/>
+                        <ComboBoxItem Content="Un lien SwissTransfer que j'ai déjà"/>
+                    </ComboBox>
+                    <DockPanel x:Name="SourceRow" Margin="0,10,0,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="dossier" Click="OnPickFolder" Margin="10,0,0,0"/>
+                            <Button Content="fichier" Click="OnPickFile" Margin="10,0,0,0"/>
+                        </StackPanel>
+                        <TextBox x:Name="Source" LostFocus="OnSourceChanged" AutomationProperties.Name="Dossier ou fichier du projet"/>
+                    </DockPanel>
+                    <Grid x:Name="LinkRow" Margin="0,10,0,0" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,10,0"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Lien"/><TextBox x:Name="ExistingLink" Margin="0,3,0,0" AutomationProperties.Name="Lien SwissTransfer"/></StackPanel>
+                        <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Mot de passe du lien (s'il en a un)"/><TextBox x:Name="ExistingPassword" Margin="0,3,0,0" AutomationProperties.Name="Mot de passe du lien"/></StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="SourceNote" Style="{StaticResource Note}" FontSize="13" Margin="0,8,0,0" Text="Glissez ici un dossier ou un fichier .blend. Pour un projet Blender avec textures, envoyez tout le dossier."/>
+                </StackPanel>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource Section}" Header="rendu">
+                <StackPanel>
+                    <ComboBox x:Name="Tool" SelectionChanged="OnChoice" AutomationProperties.Name="Programme de rendu">
+                        <ComboBoxItem Content="Blender" IsSelected="True"/>
+                        <ComboBoxItem Content="Un autre programme"/>
+                    </ComboBox>
+                    <StackPanel x:Name="BlenderForm">
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*"/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,10,0"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Scène"/><ComboBox x:Name="Scene" Margin="0,3,0,0" AutomationProperties.Name="Scène"/></StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Format des images"/>
+                                <ComboBox x:Name="Format" Margin="0,3,0,0" AutomationProperties.Name="Format des images">
+                                    <ComboBoxItem Content="Celui de la scène" IsSelected="True"/><ComboBoxItem Tag="PNG" Content="PNG"/><ComboBoxItem Tag="JPEG" Content="JPEG"/><ComboBoxItem Tag="OPEN_EXR" Content="OpenEXR"/><ComboBoxItem Tag="TIFF" Content="TIFF"/>
+                                </ComboBox></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Calcul Cycles"/>
+                                <ComboBox x:Name="Device" Margin="0,3,0,0" AutomationProperties.Name="Calcul Cycles" ToolTip="Un Blender portable jamais réglé calcule sur le processeur. Choisissez ici la carte graphique du PC distant.">
+                                    <ComboBoxItem Content="Réglage du PC distant" IsSelected="True"/><ComboBoxItem Tag="OPTIX" Content="NVIDIA RTX (OptiX)"/><ComboBoxItem Tag="CUDA" Content="NVIDIA (CUDA)"/><ComboBoxItem Tag="HIP" Content="AMD (HIP)"/><ComboBoxItem Tag="ONEAPI" Content="Intel (oneAPI)"/><ComboBoxItem Tag="CPU" Content="Processeur"/>
+                                </ComboBox></StackPanel>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <CheckBox x:Name="AllFrames" Content="Toute l'animation de la scène" IsChecked="True" Checked="OnChoice" Unchecked="OnChoice" VerticalAlignment="Center"/>
+                            <StackPanel x:Name="FrameRange" Orientation="Horizontal" Margin="24,0,0,0" Visibility="Collapsed">
+                                <TextBlock Text="images" VerticalAlignment="Center"/><TextBox x:Name="First" Width="80" Margin="10,0" Text="1" AutomationProperties.Name="Première image"/>
+                                <TextBlock Text="à" VerticalAlignment="Center"/><TextBox x:Name="Last" Width="80" Margin="10,0" Text="1" AutomationProperties.Name="Dernière image"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Note}" FontSize="12.5" Margin="0,14,0,0" Text="Blender sur le PC distant (vide : recherche automatique, version portable d'abord)"/>
+                        <TextBox x:Name="BlenderPath" Margin="0,3,0,0" AutomationProperties.Name="Chemin de Blender sur le PC distant"/>
+                    </StackPanel>
+                    <StackPanel x:Name="CommandForm" Margin="0,12,0,0" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Commande ou .bat du projet, exécuté dans le dossier du projet"/>
+                        <TextBox x:Name="Command" Margin="0,3,0,0" AutomationProperties.Name="Commande"/>
+                        <TextBlock Style="{StaticResource Note}" FontSize="13" Margin="0,8,0,0" Text="Écrivez les résultats dans %SORTIE% : c'est ce dossier qui est déposé à la fin."/>
+                    </StackPanel>
+                    <StackPanel x:Name="PortableForm">
+                        <TextBlock Style="{StaticResource Note}" FontSize="12.5" Margin="0,14,0,0" Text="Logiciel portable à joindre (facultatif, conservé sur le PC distant pour les rendus suivants)"/>
+                        <DockPanel Margin="0,3,0,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="dossier" Click="OnPickPortable" Margin="10,0,0,0"/>
+                                <Button Content="zip" Click="OnPickPortableZip" Margin="10,0,0,0"/>
+                            </StackPanel>
+                            <TextBox x:Name="Portable" AutomationProperties.Name="Logiciel portable à joindre"/>
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource Section}" Header="transport et résultat">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <StackPanel x:Name="OutboundForm" Margin="0,0,10,0"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Envoi du projet"/><ComboBox x:Name="Outbound" Margin="0,3,0,0" SelectionChanged="OnChoice" AutomationProperties.Name="Envoi du projet"><ComboBoxItem Content="Par SwissTransfer"/><ComboBoxItem Content="Directement, chiffré de bout en bout"/></ComboBox></StackPanel>
+                        <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Retour du résultat"/><ComboBox x:Name="Inbound" Margin="0,3,0,0" SelectionChanged="OnChoice" AutomationProperties.Name="Retour du résultat"><ComboBoxItem Content="Lien SwissTransfer à copier"/><ComboBoxItem Content="Directement, à récupérer ici"/></ComboBox></StackPanel>
+                    </Grid>
+                    <Grid x:Name="ResultForm" Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,10,0"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Validité du lien"/>
+                            <ComboBox x:Name="Validity" Margin="0,3,0,0" AutomationProperties.Name="Validité du lien"><ComboBoxItem Tag="1" Content="1 jour"/><ComboBoxItem Tag="7" Content="7 jours" IsSelected="True"/><ComboBoxItem Tag="15" Content="15 jours"/><ComboBoxItem Tag="30" Content="30 jours"/></ComboBox></StackPanel>
+                        <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Mot de passe du résultat (facultatif)"/><TextBox x:Name="ResultPassword" Margin="0,3,0,0" AutomationProperties.Name="Mot de passe du résultat"/></StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="TransportNote" Style="{StaticResource Note}" FontSize="13" Margin="0,10,0,0"/>
+                    <CheckBox x:Name="AutoStart" Margin="0,14,0,0" Content="Lancer le rendu dès que le projet est prêt, sans attendre d'accord"/>
+                </StackPanel>
+            </HeaderedContentControl>
+
+            <DockPanel Margin="0,4,0,30">
+                <Button x:Name="Send" DockPanel.Dock="Right" Style="{StaticResource Go}" Content="envoyer au rendu" Click="OnSend"/>
+                <TextBlock x:Name="SendNote" VerticalAlignment="Center" Margin="0,0,20,0"/>
+            </DockPanel>
+
+            <p:RenderList x:Name="List"/>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

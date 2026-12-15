@@ -1,0 +1,34 @@
+<Window x:Class="PerrScale.App.Windows.ServiceSetupWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App" xmlns:p="clr-namespace:PerrScale.App.Pages"
+        Style="{StaticResource Shell}" Title="Service PerrScale" Icon="/PerrScale;component/Assets/perrscale.ico" Width="860" Height="760" MinWidth="720" MinHeight="480" WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="RemoveButton" Style="{StaticResource Danger}" Content="désinstaller" Click="OnUninstall" Margin="16,0,10,0"/>
+                    <Button x:Name="InstallButton" Style="{StaticResource Primary}" Click="OnInstall" MinWidth="170"/>
+                </StackPanel>
+                <TextBlock x:Name="Status" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,20">
+                <a:TightText Text="Service PerrScale" Size="60" Margin="0,0,0,16"/>
+                <TextBlock LineHeight="20" MaxWidth="700" HorizontalAlignment="Left" Margin="0,0,0,24" Text="Une fois installé, le service garde cet ordinateur joignable quand la session est verrouillée ou fermée, et après un redémarrage. La connexion à Windows se fait toujours avec votre mot de passe ou code Windows, saisi à distance sur l'écran habituel : PerrScale ne l'enregistre pas et ne le contourne pas."/>
+                <HeaderedContentControl Style="{StaticResource Section}" Header="serveur">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,10,0"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Adresse"/><TextBox x:Name="Server" Margin="0,3,0,0" AutomationProperties.Name="Adresse du serveur"/></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Clé d'accès"/><PasswordBox x:Name="AccessKey" Margin="0,3,0,0" AutomationProperties.Name="Clé d'accès"/></StackPanel>
+                        </Grid>
+                        <CheckBox x:Name="Sas" IsChecked="True" Margin="0,14,0,0" Content="Autoriser l'envoi de Ctrl+Alt+Suppr à distance"/>
+                        <TextBlock Style="{StaticResource Note}" Margin="48,3,0,0" FontSize="12.5" Text="Active pour les services la règle Windows « SoftwareSASGeneration », nécessaire si votre écran de connexion exige cette combinaison. La valeur d'origine est rétablie à la désinstallation."/>
+                    </StackPanel>
+                </HeaderedContentControl>
+                <p:SecurityPanel x:Name="Security"/>
+                <TextBlock Style="{StaticResource Note}" FontSize="13" Text="journal du service" Margin="0,10,0,6"/>
+                <ContentControl x:Name="Journal" Height="300" Focusable="False"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

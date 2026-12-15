@@ -1,0 +1,57 @@
+# Publie une version signée quand un tag « v1.2.3 » est poussé. Les applications installées la proposent ensuite d'elles-mêmes.
+name: Publication
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Vérifier que le tag correspond à la version du code
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Le tag $env:GITHUB_REF_NAME ne correspond pas à la version $version de Directory.Build.props." }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      # Les tests qui ont besoin d'un vrai bureau Windows (écran, souris) se lancent sur un PC, avec build.ps1.
+      - name: Tests
+        run: dotnet test tests/PerrScale.Tests -c Release --filter "Category!=Bureau"
+
+      - name: Compilation
+        shell: pwsh
+        run: ./build.ps1 -SansTests
+
+      - name: Signature
+        shell: pwsh
+        env:
+          CLE_SIGNATURE: ${{ secrets.CLE_SIGNATURE }}
+        run: |
+          $attendue = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.CleMiseAJour
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          git fetch --force origin "+refs/tags/${env:GITHUB_REF_NAME}:refs/tags/${env:GITHUB_REF_NAME}"   # checkout perd le message du tag
+          $notes = git tag -l --format='%(contents:subject)' $env:GITHUB_REF_NAME
+          $sortie = dotnet run --project outils/PerrScale.Publication -c Release -- signer dist/PerrScale.exe $env:VERSION "$notes"
+          if ($LASTEXITCODE -ne 0) { throw 'Signature impossible : le secret CLE_SIGNATURE est-il défini ?' }
+          if (($sortie -join ' ') -notmatch [regex]::Escape($attendue)) { throw 'Le secret CLE_SIGNATURE ne correspond pas à CleMiseAJour : les applications refuseraient cette version.' }
+
+      - name: Publication
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive dist/serveur/linux-x64/* dist/PerrScale.Server-linux-x64.zip
+          Compress-Archive dist/serveur/win-x64/* dist/PerrScale.Server-win-x64.zip
+          Compress-Archive dist/licences/* dist/licences.zip
+          gh release create $env:GITHUB_REF_NAME --title "PerrScale $env:VERSION" --generate-notes dist/PerrScale.exe dist/mise-a-jour.json dist/mise-a-jour.sig dist/PerrScale.Server-linux-x64.zip dist/PerrScale.Server-win-x64.zip dist/licences.zip
+          if ($LASTEXITCODE -ne 0) { throw 'La publication a échoué.' }

@@ -1,0 +1,18 @@
+﻿<Project>
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <Product>PerrScale</Product>
+    <!-- Mises à jour automatiques : dépôt « compte/nom » et clé publique de signature. Remplis par outils\preparer-depot.ps1. -->
+    <DepotGitHub>lburdier/perrscale</DepotGitHub>
+    <CleMiseAJour>MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEd3RBN3eCyo5S9i0yxGPCsaHA2ZCwwDgV7gTxjNGeQicOYyhQlI8MNIGXMAbXHie3ePf7b6Hvjafog3GDW48SBw==</CleMiseAJour>
+    <SiteMiseAJour>https://github.com</SiteMiseAJour>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>fr;en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);CS1591;CA1416;CS9124</NoWarn>
+  </PropertyGroup>
+</Project>
+

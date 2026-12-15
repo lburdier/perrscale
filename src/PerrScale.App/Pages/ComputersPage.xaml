@@ -1,0 +1,38 @@
+<UserControl x:Class="PerrScale.App.Pages.ComputersPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,14,24,24">
+            <a:TightText Text="Ordinateurs" Size="76" Margin="0,0,0,24"/>
+            <TextBlock x:Name="Notice" Margin="0,0,0,20" MaxWidth="760" HorizontalAlignment="Left" LineHeight="20" Visibility="Collapsed"/>
+            <HeaderedContentControl x:Name="Empty" Style="{StaticResource Section}" Header="aucun ordinateur enregistré">
+                <TextBlock MaxWidth="560" HorizontalAlignment="Left" LineHeight="20" Text="Connectez-vous une première fois depuis l'accueil avec l'identifiant de l'autre ordinateur. Il apparaîtra ensuite ici avec son état, prêt à être rouvert en un clic."/>
+            </HeaderedContentControl>
+            <ItemsControl x:Name="Items">
+                <ItemsControl.ItemTemplate><DataTemplate>
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,20,0,22">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition Width="1.2*"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Index}" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,6,0,0"/>
+                            <StackPanel Grid.Column="1" Margin="0,0,20,0">
+                                <a:TightText Text="{Binding Name}" Size="27" Tracking="-0.02" Fit="True" HorizontalAlignment="Left"/>
+                                <TextBlock Text="{Binding Id}" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button Style="{StaticResource Link}" Content="réveiller" Tag="{Binding Computer}" Click="OnWake" IsEnabled="{Binding CanWake}" Margin="0,0,18,0" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding WakeTip}"/>
+                                    <Button Style="{StaticResource Link}" Content="renommer" Tag="{Binding Computer}" Click="OnRename" Margin="0,0,18,0"/>
+                                    <Button Style="{StaticResource Link}" Content="retirer" Tag="{Binding Computer}" Click="OnRemove"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="0,5,20,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <Rectangle Width="7" Height="7" Fill="{Binding StateBrush}" Margin="0,2,9,0"/>
+                                    <TextBlock Text="{Binding State}" TextWrapping="NoWrap"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Note}" FontSize="13" Margin="0,7,0,0"/>
+                            </StackPanel>
+                            <Button Grid.Column="3" Style="{StaticResource Go}" Content="contrôler" Tag="{Binding Computer}" Click="OnControl" VerticalAlignment="Top"/>
+                        </Grid>
+                    </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

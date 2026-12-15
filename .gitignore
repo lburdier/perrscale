@@ -1,0 +1,10 @@
+bin/
+obj/
+dist/
+PerrScaleData/
+*.user
+.vs/
+TestResults/
+*.pem
+.env
+perrscale.json

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>PerrScale</AssemblyName>
+    <RootNamespace>PerrScale.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\perrscale.ico</ApplicationIcon>
+    <StartupObject>PerrScale.App.Program</StartupObject>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="DepotGitHub" Value="$(DepotGitHub)" />
+    <AssemblyMetadata Include="CleMiseAJour" Value="$(CleMiseAJour)" />
+    <AssemblyMetadata Include="SiteMiseAJour" Value="$(SiteMiseAJour)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\perrscale.ico" />
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PerrScale.Client\PerrScale.Client.csproj" />
+    <ProjectReference Include="..\PerrScale.Host\PerrScale.Host.csproj" />
+    <ProjectReference Include="..\PerrScale.Service\PerrScale.Service.csproj" />
+  </ItemGroup>
+</Project>

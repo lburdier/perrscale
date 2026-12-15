@@ -1,0 +1,14 @@
+<UserControl x:Class="PerrScale.App.Pages.JournalPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App">
+    <DockPanel x:Name="Root" Margin="24,14,24,18">
+        <a:TightText x:Name="Heading" DockPanel.Dock="Top" Text="Journal" Size="76" Margin="0,0,0,14"/>
+        <TextBlock x:Name="Chain" DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,0,0,14"/>
+        <ListView x:Name="Entries" VirtualizingPanel.ScrollUnit="Pixel">
+            <ListView.View><GridView>
+                <GridViewColumn Header="date" Width="140" DisplayMemberBinding="{Binding Time}"/>
+                <GridViewColumn Header="événement" Width="200" DisplayMemberBinding="{Binding Event}"/>
+                <GridViewColumn Header="appareil" Width="170" DisplayMemberBinding="{Binding Peer}"/>
+                <GridViewColumn Header="détail" Width="520"><GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Detail}" Style="{StaticResource Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
+            </GridView></ListView.View>
+        </ListView>
+    </DockPanel>
+</UserControl>

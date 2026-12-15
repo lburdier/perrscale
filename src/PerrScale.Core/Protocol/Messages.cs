@@ -1,0 +1,113 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using PerrScale.Core.Security;
+
+namespace PerrScale.Core.Protocol;
+
+public enum MessageType : ushort
+{
+    // Authentification et vie de la session
+    AuthOffer = 1, AuthRequest, AuthChallenge, AuthProof, AuthMfaRequired, AuthMfa, AuthWaiting, AuthResult,
+    EnrollRequest, EnrollResult, Goodbye, Ping, Pong,
+
+    // Bureau : hôte → contrôleur
+    ScreenInfo = 20, DesktopState, VideoFrame, CursorShape, CursorPosition,
+
+    // Bureau : contrôleur → hôte
+    ViewSettings = 30, FrameAck, Mouse, Key, ReleaseKeys, TypeText,
+
+    Clipboard = 40,
+
+    PowerRequest = 50, PowerResult,
+
+    FileRequest = 60, FileResponse, FileChunk, FileAck,
+
+    RenderLaunch = 70, RenderLaunched,
+
+    HealthRequest = 80, HealthReport
+}
+
+public static class Json
+{
+    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    public static byte[] Write<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, Options);
+
+    public static T Read<T>(ReadOnlySpan<byte> body)
+    {
+        try { return JsonSerializer.Deserialize<T>(body, Options) ?? throw new InvalidDataException("Message JSON vide."); }
+        catch (JsonException e) { throw new InvalidDataException("Message JSON invalide.", e); }
+    }
+}
+
+// ---------------------------------------------------------------- authentification
+
+/// <summary>Ce que l'hôte accepte, sans rien révéler de lui avant l'authentification.</summary>
+public sealed record AuthOffer(bool Trusted, bool Password, bool Approval);
+
+public enum AuthMethod { Trusted, Ticket, Password, Approval }
+
+public sealed record AuthRequest(AuthMethod Method, string ClientName, byte[]? Ticket = null);
+
+/// <param name="TemporaryCode">Vrai pour le code affiché à l'écran, dont la saisie tolère minuscules et espaces.</param>
+public sealed record PasswordChallenge(byte[] Salt, int Iterations, byte[] B, bool TemporaryCode);
+public sealed record AuthChallenge(PasswordChallenge[] Challenges);
+public sealed record PasswordProof(byte[] A, byte[] Proof);
+public sealed record AuthProof(PasswordProof[] Proofs);
+
+/// <summary>Preuve que l'hôte connaît aussi le mot de passe : protège contre un hôte usurpé.</summary>
+public sealed record HostProof(int Index, byte[] Proof);
+
+public sealed record AuthMfaRequired(HostProof? HostProof, bool PreviousCodeRejected);
+public sealed record AuthMfa(string Code);
+public sealed record AuthWaiting(string Reason);
+
+public sealed record HostInfo(string Name, string OperatingSystem, string Version, bool ServiceMode, string[] MacAddresses, string[] Broadcasts);
+
+public sealed record AuthResult(
+    bool Ok,
+    string? Error = null,
+    bool CanRetry = false,
+    int RetryAfterSeconds = 0,
+    HostProof? HostProof = null,
+    byte[]? Ticket = null,
+    SessionPermissions Permissions = SessionPermissions.None,
+    HostInfo? Host = null,
+    bool DeviceTrusted = false,
+    bool CanEnroll = false);
+
+public sealed record EnrollResult(bool Ok, string? Error = null);
+
+/// <param name="Final">Vrai si le contrôleur ne doit pas tenter de se reconnecter (révocation, déconnexion voulue).</param>
+public sealed record Goodbye(string Reason, bool Final);
+
+// ---------------------------------------------------------------- bureau
+
+public sealed record MonitorInfo(int Id, string Name, int X, int Y, int Width, int Height, bool Primary);
+public sealed record ScreenInfo(MonitorInfo[] Monitors, int Current);
+
+public enum DesktopStatus { Normal, Locked, SecureUnavailable, Switching }
+public sealed record DesktopState(DesktopStatus Status, string? Message = null);
+
+public enum QualityMode { Auto, Sharp, Fast }
+
+/// <param name="MonitorId">-1 : tous les écrans ; null : écran principal.</param>
+public sealed record ViewSettings(int? MonitorId, QualityMode Quality, int MaxFps);
+
+public enum PowerAction { Lock, SecureAttention, Sleep, Restart, Shutdown, SignOut }
+public sealed record PowerRequest(PowerAction Action);
+public sealed record PowerResult(PowerAction Action, bool Ok, string? Error = null);
+
+// ---------------------------------------------------------------- fichiers
+
+public enum FileOp { List, CreateDirectory, Delete, Rename, Download, Upload, UploadEnd, Cancel }
+
+public sealed record FileRequest(int Id, FileOp Op, string? Path = null, string? NewPath = null, long Size = 0, DateTime? Modified = null, string? Sha256 = null, bool Overwrite = false);
+
+public sealed record FileEntry(string Name, string Path, bool IsDirectory, long Size, DateTime Modified);
+
+public sealed record FileResponse(int Id, bool Done, string? Error = null, string? Path = null, string? Parent = null, FileEntry[]? Entries = null, long Size = 0, DateTime? Modified = null, string? Sha256 = null);

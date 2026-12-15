@@ -1,0 +1,78 @@
+<UserControl x:Class="PerrScale.App.Pages.SecurityPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <HeaderedContentControl Style="{StaticResource Section}" Header="sans personne devant">
+            <StackPanel>
+                <CheckBox x:Name="Unattended" Checked="OnUnattended" Unchecked="OnUnattended"><TextBlock Style="{StaticResource H2}" Text="Accès non assisté"/></CheckBox>
+                <TextBlock Style="{StaticResource Note}" Margin="48,2,0,0" Text="Permet de se connecter sans que personne soit devant cet ordinateur, avec un mot de passe permanent ou depuis un appareil de confiance."/>
+                <StackPanel x:Name="PasswordArea" Margin="48,16,0,0">
+                    <TextBlock x:Name="PasswordState" Margin="0,0,0,8"/>
+                    <Grid MaxWidth="560" HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="200"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Nouveau mot de passe"/>
+                        <TextBlock Grid.Column="1" Style="{StaticResource Note}" FontSize="12.5" Text="Confirmation"/>
+                        <PasswordBox x:Name="Password1" Grid.Row="1" Margin="0,3,10,0" AutomationProperties.Name="Nouveau mot de passe"/>
+                        <PasswordBox x:Name="Password2" Grid.Row="1" Grid.Column="1" Margin="0,3,10,0" AutomationProperties.Name="Confirmation du mot de passe"/>
+                        <Button Grid.Row="1" Grid.Column="2" Margin="0,3,0,0" Content="enregistrer" Click="OnSavePassword"/>
+                    </Grid>
+                    <TextBlock x:Name="PasswordNote" Style="{StaticResource Note}" FontSize="12.5" Margin="0,7,0,0"/>
+                    <Button x:Name="ClearPassword" Style="{StaticResource Danger}" Content="supprimer le mot de passe permanent" Click="OnClearPassword" HorizontalAlignment="Left" BorderThickness="0" Padding="0,6"/>
+                </StackPanel>
+            </StackPanel>
+        </HeaderedContentControl>
+
+        <HeaderedContentControl Style="{StaticResource Section}" Header="double authentification">
+            <StackPanel>
+                <DockPanel>
+                    <Button x:Name="TotpButton" DockPanel.Dock="Right" Click="OnTotp" VerticalAlignment="Top" Margin="20,0,0,0"/>
+                    <TextBlock x:Name="TotpState" LineHeight="20"/>
+                </DockPanel>
+                <StackPanel x:Name="TotpSetup" Orientation="Horizontal" Margin="0,18,0,0" Visibility="Collapsed">
+                    <Border Background="White" Padding="8" VerticalAlignment="Top"><Image x:Name="Qr" Width="168" Height="168" RenderOptions.BitmapScalingMode="NearestNeighbor"/></Border>
+                    <StackPanel Margin="22,0,0,0" Width="330">
+                        <TextBlock Text="1. Scannez ce code avec votre application d'authentification, ou saisissez la clé à la main :"/>
+                        <TextBox x:Name="TotpKey" IsReadOnly="True" BorderThickness="0" Margin="0,6,0,12" AutomationProperties.Name="Clé de double authentification"/>
+                        <TextBlock Text="2. Saisissez le code à 6 chiffres affiché :"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBox x:Name="TotpCode" Width="110" MaxLength="7" FontSize="18" AutomationProperties.Name="Code à 6 chiffres"/>
+                            <Button Style="{StaticResource Primary}" Content="activer" Click="OnTotpConfirm" Margin="10,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock x:Name="TotpError" Foreground="{DynamicResource Bad}" FontSize="12.5" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="RememberArea" Orientation="Horizontal" Margin="0,14,0,0">
+                    <TextBlock Text="Redemander le code aux appareils de confiance" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <ComboBox x:Name="Remember" Width="190" SelectionChanged="OnRemember" AutomationProperties.Name="Fréquence du second facteur">
+                        <ComboBoxItem Tag="0" Content="à chaque connexion"/>
+                        <ComboBoxItem Tag="12" Content="toutes les 12 heures"/>
+                        <ComboBoxItem Tag="168" Content="tous les 7 jours"/>
+                        <ComboBoxItem Tag="720" Content="tous les 30 jours"/>
+                    </ComboBox>
+                </StackPanel>
+            </StackPanel>
+        </HeaderedContentControl>
+
+        <HeaderedContentControl Style="{StaticResource Section}" Header="appareils de confiance">
+            <StackPanel>
+                <TextBlock LineHeight="20" Margin="0,0,0,10" Text="Ils se connectent sans mot de passe, reconnus par leur clé. Retirer un appareil coupe immédiatement sa session en cours."/>
+                <StackPanel x:Name="Devices"/>
+                <CheckBox x:Name="Enrollment" Checked="OnToggle" Unchecked="OnToggle" Margin="0,12,0,0" Content="Un appareil connecté avec le mot de passe permanent peut s'ajouter lui-même à cette liste"/>
+            </StackPanel>
+        </HeaderedContentControl>
+
+        <HeaderedContentControl Style="{StaticResource Section}" Header="droits par défaut">
+            <StackPanel>
+                <TextBlock LineHeight="20" Margin="0,0,0,8" Text="Appliqués aux prochaines connexions par code ou mot de passe, et aux nouveaux appareils de confiance."/>
+                <UniformGrid x:Name="Defaults" Columns="2"/>
+            </StackPanel>
+        </HeaderedContentControl>
+
+        <HeaderedContentControl Style="{StaticResource Section}" Header="présence">
+            <StackPanel>
+                <CheckBox x:Name="Confirm" Checked="OnToggle" Unchecked="OnToggle" Content="Demander une confirmation à l'écran, même avec le bon code temporaire"/>
+                <CheckBox x:Name="Awake" Checked="OnToggle" Unchecked="OnToggle" Content="Empêcher la mise en veille automatique pour rester joignable"/>
+                <TextBlock Style="{StaticResource Note}" Margin="48,0,0,0" FontSize="12.5" Text="Un ordinateur en veille n'a plus de réseau : il ne peut être joint qu'après un réveil (Wake-on-LAN). L'écran peut toujours s'éteindre."/>
+            </StackPanel>
+        </HeaderedContentControl>
+    </StackPanel>
+</UserControl>

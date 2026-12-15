@@ -1,0 +1,477 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using PerrScale.Client;
+using PerrScale.Core.Identity;
+using PerrScale.Core.Protocol;
+using PerrScale.Core.Security;
+using PerrScale.Core.Signaling;
+using PerrScale.Core.Transport;
+using PerrScale.Desktop;
+
+namespace PerrScale.App.Windows;
+
+/// <summary>Fenêtre de contrôle d'un ordinateur distant.</summary>
+public partial class ViewerWindow : Window, ICredentialPrompt
+{
+    private readonly AppCore _core;
+    private readonly RemoteSession _session;
+    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private KeyboardHook? _keyboard;
+    private ClipboardSync? _clipboard;
+    private FilesWindow? _files;
+    private RenderWindow? _render;
+    private WriteableBitmap? _bitmap;
+    private RemoteImage? _shown;
+    private TaskCompletionSource<PasswordAnswer?>? _passwordAnswer;
+    private TaskCompletionSource<string?>? _mfaAnswer;
+    private CursorShapeMessage? _cursorShape;
+    private string? _stickyNotice;
+    private bool _menuOpen, _fullScreen, _closed;
+    private WindowState _beforeFullScreen;
+
+    public ViewerWindow(AppCore core, string id)
+    {
+        (_core, TargetId) = (core, id);
+        InitializeComponent();
+        App.ThemeTitleBar(this);
+        var saved = Saved;
+        DisplayName = saved?.Name ?? DeviceId.Format(id);
+        Title = $"{DisplayName} - PerrScale";
+        _noticeTimer.Tick += (_, _) => ShowSticky();
+
+        _session = new RemoteSession(core.Identity, ct => core.Signaling?.ConnectAsync(id, ct) ?? throw new SignalingException("Aucun serveur configuré."),
+            id, saved?.PublicKey, core.Settings.DeviceName, this) { Render = RenderAsync };
+        _session.StateChanged += (state, message) => Ui(() => OnState(state, message));
+        _session.Authenticated += (access, key) => Ui(() => OnAuthenticated(access, key));
+        _session.ScreenChanged += s => Ui(() => ScreenTool.Content = s.Monitors.Length > 1 ? $"écran {ScreenLabel(s, s.Current)}" : "écran");
+        _session.DesktopStateChanged += s => Ui(() => OnDesktopState(s));
+        _session.CursorShapeChanged += s => Ui(() => OnCursorShape(s));
+        _session.CursorMoved += (x, y) => Ui(() => OnCursorMoved(x, y));
+        _session.ClipboardReceived += c => _clipboard?.Set(c);
+        _session.PowerCompleted += r => Ui(() => { if (!r.Ok) ShowNotice(r.Error ?? "L'action a échoué."); });
+        _session.EnrollCompleted += r => Ui(() =>
+        {
+            ShowNotice(r.Ok ? $"{DisplayName} reconnaîtra désormais cet appareil : plus besoin de mot de passe." : r.Error ?? "L'appareil n'a pas été enregistré.");
+            TrustTool.Visibility = r.Ok ? Visibility.Collapsed : Visibility.Visible;
+        });
+        _session.StatsUpdated += s => Ui(() => OnStats(s));
+
+        core.Health.Watch(_session);
+
+        Stage.MouseMove += (_, e) => SendMouse(MouseKind.Move, e);
+        Stage.MouseDown += (_, e) => { Stage.CaptureMouse(); SendMouse(MouseKind.Button, e, ToButton(e.ChangedButton), true); };
+        Stage.MouseUp += (_, e) =>
+        {
+            SendMouse(MouseKind.Button, e, ToButton(e.ChangedButton));
+            if (Mouse.LeftButton == MouseButtonState.Released && Mouse.RightButton == MouseButtonState.Released && Mouse.MiddleButton == MouseButtonState.Released) Stage.ReleaseMouseCapture();
+        };
+        Stage.MouseWheel += (_, e) => SendMouse(MouseKind.Wheel, e, delta: e.Delta);
+        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!.AddHook(OnWindowMessage);
+        Activated += (_, _) => UpdateKeyboard();
+        Deactivated += (_, _) => UpdateKeyboard();
+        Closed += OnClosed;
+
+        OnState(SessionState.Connecting, null);
+        _session.Start();
+    }
+
+    public string TargetId { get; }
+    public string DisplayName { get; private set; }
+    public RemoteSession Session => _session;
+    private SavedComputer? Saved => _core.Settings.Computers.FirstOrDefault(c => c.Id == TargetId);
+    private bool Allows(SessionPermissions p) => _session.Access?.Permissions.HasFlag(p) == true;
+    private bool Live => _session.State == SessionState.Connected && Overlay.Visibility != Visibility.Visible;
+
+    private void Ui(Action action) => Dispatcher.BeginInvoke(() => { if (!_closed) action(); });
+    public void RetryNow() => _session.RetryNow();
+
+    // ---------------------------------------------------------------- états
+
+    private void ShowOverlay(string title, string? text, bool busy = false, bool password = false, bool approval = false, bool mfa = false, bool retry = false, string close = "annuler")
+    {
+        static Visibility V(bool b) => b ? Visibility.Visible : Visibility.Collapsed;
+        OverlayTitle.Text = title;
+        OverlayText.Text = text ?? "";
+        OverlayText.Visibility = V(!string.IsNullOrEmpty(text));
+        Busy.Visibility = V(busy);
+        PasswordForm.Visibility = V(password);
+        AskApproval.Visibility = V(approval);
+        MfaForm.Visibility = V(mfa);
+        Retry.Visibility = V(retry);
+        CloseButton.Content = close;
+        Overlay.Visibility = Visibility.Visible;
+        UpdateKeyboard();
+    }
+
+    private void OnState(SessionState state, string? message)
+    {
+        Tools.IsEnabled = state == SessionState.Connected;
+        StatsArea.Visibility = state == SessionState.Connected ? Visibility.Visible : Visibility.Hidden;
+        switch (state)
+        {
+            case SessionState.Connecting: ShowOverlay($"Connexion à {DisplayName}", "Recherche du meilleur chemin entre les deux ordinateurs…", busy: true); break;
+            case SessionState.Authenticating: ShowOverlay($"Connexion à {DisplayName}", "Liaison chiffrée établie. Vérification de l'accès…", busy: true); break;
+            case SessionState.WaitingApproval: ShowOverlay("Accord demandé", message, busy: true); break;
+            case SessionState.Reconnecting: ShowOverlay("Connexion interrompue", message ?? "Reconnexion en cours…", busy: true, retry: true, close: "fermer"); break;
+            case SessionState.Closed:
+                if (_fullScreen) ToggleFullScreen();
+                _clipboard?.Dispose();
+                _clipboard = null;
+                ShowOverlay("Session terminée", message, close: "fermer");
+                break;
+            case SessionState.Connected:
+                Overlay.Visibility = Visibility.Collapsed;
+                UpdateKeyboard();
+                break;
+        }
+    }
+
+    private void OnAuthenticated(AuthResult access, byte[] hostKey)
+    {
+        var host = access.Host!;
+        var saved = Saved;
+        var name = saved is { Renamed: true } ? saved.Name : host.Name;
+        _core.Remember(new SavedComputer(TargetId, name)
+        {
+            PublicKey = hostKey, MacAddresses = host.MacAddresses, OperatingSystem = host.OperatingSystem, ServiceMode = host.ServiceMode, LastConnected = DateTimeOffset.Now, Renamed = saved?.Renamed ?? false
+        });
+        DisplayName = name;
+        Title = $"{name} - PerrScale";
+        ToolTipService.SetToolTip(StatsArea, $"{host.OperatingSystem}\nIdentifiant {DeviceId.Format(TargetId)}\nEmpreinte {DeviceId.Fingerprint(hostKey)}\nCette session est chiffrée de bout en bout.");
+
+        TrustTool.Visibility = access.CanEnroll ? Visibility.Visible : Visibility.Collapsed;
+        SasTool.IsEnabled = PowerTool.IsEnabled = Allows(SessionPermissions.Power);
+        RenderTool.IsEnabled = Allows(SessionPermissions.FileRead) && Allows(SessionPermissions.FileWrite) && Allows(SessionPermissions.ControlInput);
+        FilesTool.IsEnabled = Allows(SessionPermissions.FileRead) || Allows(SessionPermissions.FileWrite);
+        TypeTool.IsEnabled = SystemKeys.IsEnabled = Allows(SessionPermissions.ControlInput);
+        if (Allows(SessionPermissions.Clipboard)) _clipboard ??= new ClipboardSync(c => _ = _session.SendClipboardAsync(c));
+        if (!Allows(SessionPermissions.ControlInput)) ShowNotice("Vous pouvez regarder cet écran, mais pas utiliser son clavier ni sa souris.");
+        OnCursorShape(_cursorShape);
+    }
+
+    private void OnDesktopState(DesktopState state)
+    {
+        _stickyNotice = state.Status switch
+        {
+            DesktopStatus.Normal => null,
+            DesktopStatus.Locked => null, // l'écran de verrouillage est visible et utilisable
+            _ => state.Message
+        };
+        ShowSticky();
+    }
+
+    private void ShowSticky()
+    {
+        _noticeTimer.Stop();
+        NoticeText.Text = _stickyNotice ?? "";
+        Notice.Visibility = _stickyNotice is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ShowNotice(string text)
+    {
+        NoticeText.Text = text;
+        Notice.Visibility = Visibility.Visible;
+        _noticeTimer.Stop();
+        _noticeTimer.Start();
+    }
+
+    private void OnStats(SessionStats s)
+    {
+        Stats.Text = $"{(s.PingMs < 1 ? "< 1" : s.PingMs.ToString("0"))} ms  {s.ReceivedMbps:0.0} Mbit/s  {s.FramesPerSecond:0} i/s  {(s.Kind == TransportKind.Direct ? "direct" : "relais")}";
+        Meter.Value = s.PingMs;
+    }
+
+    // ---------------------------------------------------------------- authentification
+
+    public async Task<PasswordAnswer?> AskPasswordAsync(string? previousError, bool passwordAvailable, bool approvalAvailable, CancellationToken ct)
+    {
+        var answer = new TaskCompletionSource<PasswordAnswer?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var _ = ct.Register(() => answer.TrySetCanceled());
+        await Dispatcher.InvokeAsync(() =>
+        {
+            _passwordAnswer = answer;
+            ShowOverlay(DisplayName, previousError ?? (passwordAvailable ? "Saisissez le code temporaire affiché sur l'autre ordinateur, ou son mot de passe permanent." : "Cet ordinateur demande l'accord de la personne présente."),
+                password: passwordAvailable, approval: approvalAvailable);
+            OverlayText.SetResourceReference(TextBlock.ForegroundProperty, previousError is null ? "Muted" : "Bad");
+            Password.Clear();
+            Password.Focus();
+        });
+        var result = await answer.Task;
+        await Dispatcher.InvokeAsync(() =>
+        {
+            OverlayText.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            Password.Clear();
+            if (result is not null) ShowOverlay($"Connexion à {DisplayName}", "Vérification de l'accès…", busy: true);
+        });
+        return result;
+    }
+
+    public async Task<string?> AskMfaAsync(bool previousRejected, CancellationToken ct)
+    {
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var _ = ct.Register(() => answer.TrySetCanceled());
+        await Dispatcher.InvokeAsync(() =>
+        {
+            _mfaAnswer = answer;
+            ShowOverlay("Code de vérification", previousRejected ? "Code refusé. Attendez le code suivant dans votre application, puis saisissez-le." : "Saisissez le code à 6 chiffres de votre application d'authentification.", mfa: true);
+            Mfa.Clear();
+            Mfa.Focus();
+        });
+        var result = await answer.Task;
+        await Dispatcher.InvokeAsync(() => ShowOverlay($"Connexion à {DisplayName}", "Vérification du code…", busy: true));
+        return result;
+    }
+
+    private void OnPassword(object sender, RoutedEventArgs e) { if (Password.Password.Length > 0) _passwordAnswer?.TrySetResult(new PasswordAnswer(Password.Password, false)); }
+    private void OnPasswordKey(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) OnPassword(sender, e); }
+    private void OnAskApproval(object sender, RoutedEventArgs e) => _passwordAnswer?.TrySetResult(new PasswordAnswer(null, true));
+    private void OnMfa(object sender, RoutedEventArgs e) { if (Mfa.Text.Count(char.IsAsciiDigit) == 6) _mfaAnswer?.TrySetResult(Mfa.Text); }
+    private void OnMfaKey(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) OnMfa(sender, e); }
+    private void OnRetry(object sender, RoutedEventArgs e) => RetryNow();
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    // ---------------------------------------------------------------- image
+
+    private Task RenderAsync(RemoteImage image, IReadOnlyList<FrameRect> rects) => Dispatcher.InvokeAsync(() => Draw(image, rects), DispatcherPriority.Render).Task;
+
+    private unsafe void Draw(RemoteImage image, IReadOnlyList<FrameRect> rects)
+    {
+        if (_closed) return;
+        if (image != _shown)
+        {
+            _shown?.Dispose();
+            _shown = image;
+            if (_bitmap is null || _bitmap.PixelWidth != image.Width || _bitmap.PixelHeight != image.Height)
+                Picture.Source = _bitmap = new WriteableBitmap(image.Width, image.Height, 96, 96, PixelFormats.Bgr32, null);
+        }
+        _bitmap!.Lock();
+        try
+        {
+            lock (image.Gate)
+            {
+                var source = (byte*)image.Bitmap.GetPixels();
+                if (source is null) return;
+                var target = (byte*)_bitmap.BackBuffer;
+                int from = image.Bitmap.RowBytes, to = _bitmap.BackBufferStride;
+                foreach (var r in rects)
+                {
+                    for (var y = r.Y; y < r.Y + r.Height; y++)
+                        Buffer.MemoryCopy(source + (long)y * from + r.X * 4, target + (long)y * to + r.X * 4, r.Width * 4, r.Width * 4);
+                    _bitmap.AddDirtyRect(new Int32Rect(r.X, r.Y, r.Width, r.Height));
+                }
+            }
+        }
+        finally { _bitmap.Unlock(); }
+    }
+
+    // ---------------------------------------------------------------- souris et clavier
+
+    private static MouseButtonId ToButton(MouseButton b) => b switch
+    {
+        MouseButton.Right => MouseButtonId.Right, MouseButton.Middle => MouseButtonId.Middle,
+        MouseButton.XButton1 => MouseButtonId.X1, MouseButton.XButton2 => MouseButtonId.X2, _ => MouseButtonId.Left
+    };
+
+    private void SendMouse(MouseKind kind, MouseEventArgs e, MouseButtonId button = MouseButtonId.Left, bool down = false, int delta = 0)
+    {
+        if (_fullScreen && kind == MouseKind.Move && e.GetPosition(this).Y < 3) Bar.Visibility = Visibility.Visible;
+        SendMouse(kind, e.GetPosition(Picture), button, down, delta);
+    }
+
+    private void SendMouse(MouseKind kind, Point p, MouseButtonId button, bool down, int delta)
+    {
+        if (!Live || !Allows(SessionPermissions.ControlInput) || Picture.ActualWidth < 1 || Picture.ActualHeight < 1) return;
+        var outside = p.X < 0 || p.Y < 0 || p.X > Picture.ActualWidth || p.Y > Picture.ActualHeight;
+        if (outside && !Stage.IsMouseCaptured) return;
+        static ushort Scale(double v, double size) => (ushort)Math.Clamp(v / size * 65535, 0, 65535);
+        _ = _session.SendMouseAsync(new MouseMessage(kind, button, down, Scale(p.X, Picture.ActualWidth), Scale(p.Y, Picture.ActualHeight), (short)Math.Clamp(delta, short.MinValue, short.MaxValue)));
+    }
+
+    private nint OnWindowMessage(nint window, int message, nint w, nint l, ref bool handled)
+    {
+        const int horizontalWheel = 0x020E;
+        if (message != horizontalWheel) return 0;
+        SendMouse(MouseKind.HorizontalWheel, Mouse.GetPosition(Picture), MouseButtonId.Left, false, (short)((w >> 16) & 0xFFFF));
+        handled = true;
+        return 0;
+    }
+
+    /// <summary>Le clavier n'est capté que si cette fenêtre est active, la session établie et aucun menu ouvert.</summary>
+    private void UpdateKeyboard()
+    {
+        var wanted = !_closed && IsActive && !_menuOpen && Live && Allows(SessionPermissions.ControlInput);
+        if (wanted == (_keyboard is not null)) return;
+        if (wanted)
+        {
+            _keyboard = new KeyboardHook(k => _ = _session.SendKeyAsync(k), () => Ui(ToggleFullScreen), SystemKeys.IsChecked == true);
+            return;
+        }
+        _keyboard!.Dispose();
+        _keyboard = null;
+        _ = _session.ReleaseKeysAsync(); // aucune touche ne reste enfoncée là-bas
+    }
+
+    private void OnSystemKeys(object sender, RoutedEventArgs e) { if (_keyboard is { } k) k.CaptureSystemKeys = SystemKeys.IsChecked == true; }
+
+    private void OnCursorShape(CursorShapeMessage? shape)
+    {
+        _cursorShape = shape;
+        if (shape is null) return;
+        if (Allows(SessionPermissions.ControlInput)) { RemoteCursor.Visibility = Visibility.Collapsed; Stage.Cursor = CursorFactory.Create(shape); }
+        else { Stage.Cursor = null; RemoteCursor.Source = CursorFactory.Image(shape); }
+    }
+
+    private void OnCursorMoved(int x, int y)
+    {
+        if (Allows(SessionPermissions.ControlInput) || _bitmap is null || _cursorShape is null) return;
+        RemoteCursor.Visibility = x < 0 ? Visibility.Collapsed : Visibility.Visible;
+        var scale = Picture.ActualWidth / _bitmap.PixelWidth;
+        var origin = Picture.TranslatePoint(new Point(x * scale, y * scale), Stage);
+        Canvas.SetLeft(RemoteCursor, origin.X - _cursorShape.HotX);
+        Canvas.SetTop(RemoteCursor, origin.Y - _cursorShape.HotY);
+    }
+
+    // ---------------------------------------------------------------- barre d'outils
+
+    private static string ScreenLabel(ScreenInfo s, int id) => id == Monitors.AllMonitors ? "tous" : (Array.FindIndex(s.Monitors, m => m.Id == id) + 1).ToString();
+
+    private void Open(UIElement target, params (string, bool, Action)[] items)
+    {
+        var menu = PerrScale.App.Ui.Menu(target, items);
+        _menuOpen = true;
+        UpdateKeyboard();
+        menu.Closed += (_, _) => { _menuOpen = false; UpdateKeyboard(); };
+        menu.IsOpen = true;
+    }
+
+    private void OnScreens(object sender, RoutedEventArgs e)
+    {
+        if (_session.Screen is not { } screen) return;
+        var items = screen.Monitors.Select((m, i) => ($"Écran {i + 1} - {m.Width} × {m.Height}{(m.Primary ? " (principal)" : "")}", m.Id == screen.Current, (Action)(() => Select(m.Id)))).ToList();
+        if (screen.Monitors.Length > 1) items.Add(("Tous les écrans", screen.Current == Monitors.AllMonitors, () => Select(Monitors.AllMonitors)));
+        Open(ScreenTool, [.. items]);
+        void Select(int id) => _ = _session.SetViewAsync(_session.View with { MonitorId = id });
+    }
+
+    private void OnQuality(object sender, RoutedEventArgs e)
+    {
+        Open(QualityTool,
+            Choice("Automatique (selon le réseau)", QualityMode.Auto, 30),
+            Choice("Image nette (texte, détails)", QualityMode.Sharp, 30),
+            Choice("Fluidité (réseau lent)", QualityMode.Fast, 30),
+            Choice("Automatique, jusqu'à 60 images/s", QualityMode.Auto, 60));
+        (string, bool, Action) Choice(string label, QualityMode mode, int fps) =>
+            (label, _session.View.Quality == mode && _session.View.MaxFps == fps, () => _ = _session.SetViewAsync(_session.View with { Quality = mode, MaxFps = fps }));
+    }
+
+    private void OnSecureAttention(object sender, RoutedEventArgs e) => _ = _session.PowerAsync(PowerAction.SecureAttention);
+
+    private void OnTypeClipboard(object sender, RoutedEventArgs e)
+    {
+        string text;
+        try { text = Clipboard.GetText(); } catch (System.Runtime.InteropServices.COMException) { return; }
+        if (text.Length == 0) ShowNotice("Le presse-papiers de cet ordinateur ne contient pas de texte.");
+        else if (text.Length > 10_000) ShowNotice("Ce texte est trop long pour être frappé (10 000 caractères au maximum).");
+        else _ = _session.TypeTextAsync(text);
+    }
+
+    private void OnPower(object sender, RoutedEventArgs e)
+    {
+        var portable = _session.Access?.Host is { ServiceMode: false };
+        var warning = portable ? " Sans le service PerrScale, il faudra que quelqu'un y rouvre PerrScale pour vous reconnecter." : "";
+        Open(PowerTool,
+            ("Verrouiller", false, () => _ = _session.PowerAsync(PowerAction.Lock)),
+            ("Fermer la session Windows…", false, () => Ask(PowerAction.SignOut, "Fermer la session", "Les programmes ouverts seront fermés." + warning)),
+            ("Mettre en veille…", false, () => Ask(PowerAction.Sleep, "Mettre en veille", "La connexion s'arrêtera. Pour le réveiller, utilisez « réveiller » dans la liste des ordinateurs.")),
+            ("Redémarrer…", false, () => Ask(PowerAction.Restart, "Redémarrer", "Les programmes ouverts seront fermés." + warning)),
+            ("Éteindre…", false, () => Ask(PowerAction.Shutdown, "Éteindre", "Les programmes ouverts seront fermés. Le rallumage à distance dépend du Wake-on-LAN de cet ordinateur.")));
+        void Ask(PowerAction action, string title, string text)
+        {
+            if (DialogWindow.Confirm(this, title, $"{title} {DisplayName} ? {text}", title)) _ = _session.PowerAsync(action);
+        }
+    }
+
+    private void OnTrust(object sender, RoutedEventArgs e)
+    {
+        if (!DialogWindow.Confirm(this, "Faire confiance", $"{DisplayName} acceptera les prochaines connexions de cet appareil sans mot de passe. Vous pourrez révoquer cet accès à tout moment sur {DisplayName}.", "Faire confiance")) return;
+        ShowNotice("Demande envoyée…");
+        _ = _session.EnrollAsync();
+    }
+
+    private FilesWindow OpenFiles()
+    {
+        if (_files is null)
+        {
+            _files = new FilesWindow(_session, DisplayName) { Owner = this };
+            _files.Closed += (_, _) => _files = null;
+            _files.Show();
+        }
+        _files.Activate();
+        return _files;
+    }
+
+    private void OnRender(object sender, RoutedEventArgs e)
+    {
+        if (_render is null)
+        {
+            _render = new RenderWindow(_core, _session, DisplayName) { Owner = this };
+            _render.Closed += (_, _) => _render = null;
+            _render.Show();
+        }
+        _render.Activate();
+    }
+
+    private void OnFiles(object sender, RoutedEventArgs e) => OpenFiles();
+
+    private bool CanDrop(DragEventArgs e) => Live && Allows(SessionPermissions.FileWrite) && e.Data.GetDataPresent(DataFormats.FileDrop);
+    private void OnDragOver(object sender, DragEventArgs e) { e.Effects = CanDrop(e) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; }
+    private void OnDrop(object sender, DragEventArgs e) { if (CanDrop(e)) OpenFiles().UploadToDesktop((string[])e.Data.GetData(DataFormats.FileDrop)); }
+
+    // ---------------------------------------------------------------- plein écran
+
+    private void OnFullScreen(object sender, RoutedEventArgs e) => ToggleFullScreen();
+
+    private void ToggleFullScreen()
+    {
+        _fullScreen = !_fullScreen;
+        FullScreen.Content = _fullScreen ? "quitter le plein écran" : "plein écran";
+        if (_fullScreen)
+        {
+            _beforeFullScreen = WindowState;
+            WindowState = WindowState.Normal; // sinon la barre des tâches reste visible
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowState = WindowState.Maximized;
+            Grid.SetRow(Bar, 1);
+            Bar.VerticalAlignment = VerticalAlignment.Top;
+            Bar.Visibility = Visibility.Collapsed;
+            ShowNotice("Placez la souris tout en haut pour afficher la barre. Ctrl+Alt+Entrée pour quitter le plein écran.");
+        }
+        else
+        {
+            WindowStyle = WindowStyle.SingleBorderWindow;
+            ResizeMode = ResizeMode.CanResize;
+            WindowState = _beforeFullScreen;
+            Grid.SetRow(Bar, 0);
+            Bar.VerticalAlignment = VerticalAlignment.Stretch;
+            Bar.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void OnBarLeave(object sender, MouseEventArgs e) { if (_fullScreen && !_menuOpen) Bar.Visibility = Visibility.Collapsed; }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        _closed = true;
+        UpdateKeyboard();
+        _passwordAnswer?.TrySetResult(null);
+        _mfaAnswer?.TrySetResult(null);
+        _clipboard?.Dispose();
+        _ = Task.Run(async () => await _session.DisposeAsync());
+    }
+}

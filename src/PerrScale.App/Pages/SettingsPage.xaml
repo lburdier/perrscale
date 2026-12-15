@@ -1,0 +1,72 @@
+<UserControl x:Class="PerrScale.App.Pages.SettingsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,14,24,24">
+            <a:TightText Text="Réglages" Size="76" Margin="0,0,0,24"/>
+            <HeaderedContentControl Style="{StaticResource Section}" Header="serveur">
+                <StackPanel>
+                    <TextBlock LineHeight="20" Margin="0,0,0,14" Text="Il met vos ordinateurs en relation et relaie les données quand une connexion directe est impossible. Il ne peut pas lire le contenu des sessions."/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Adresse"/>
+                        <TextBlock Grid.Column="1" Style="{StaticResource Note}" FontSize="12.5" Text="Clé d'accès (si le serveur en exige une)"/>
+                        <TextBox x:Name="Server" Grid.Row="1" Margin="0,3,10,0" AutomationProperties.Name="Adresse du serveur"/>
+                        <PasswordBox x:Name="AccessKey" Grid.Row="1" Grid.Column="1" Margin="0,3,10,0" AutomationProperties.Name="Clé d'accès"/>
+                        <Button Grid.Row="1" Grid.Column="2" Margin="0,3,0,0" Style="{StaticResource Primary}" Content="enregistrer" Click="OnSaveServer"/>
+                    </Grid>
+                    <TextBlock x:Name="ServerNote" Style="{StaticResource Note}" FontSize="12.5" Margin="0,7,0,0"/>
+                    <CheckBox x:Name="Direct" Checked="OnToggle" Unchecked="OnToggle" Margin="0,12,0,0" Content="Chercher une connexion directe entre les ordinateurs avant d'utiliser le relais"/>
+                </StackPanel>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource Section}" Header="cet ordinateur">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,10,0"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Nom montré aux autres ordinateurs"/><TextBox x:Name="DeviceName" Margin="0,3,0,0" MaxLength="64" LostFocus="OnName" AutomationProperties.Name="Nom de cet ordinateur"/></StackPanel>
+                        <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource Note}" FontSize="12.5" Text="Apparence"/>
+                            <ComboBox x:Name="Theme" Margin="0,3,0,0" SelectionChanged="OnTheme" AutomationProperties.Name="Apparence">
+                                <ComboBoxItem Tag="System" Content="Comme Windows"/><ComboBoxItem Tag="Light" Content="Claire"/><ComboBoxItem Tag="Dark" Content="Sombre"/>
+                            </ComboBox></StackPanel>
+                    </Grid>
+                    <CheckBox x:Name="Accept" Checked="OnToggle" Unchecked="OnToggle" Margin="0,14,0,5" Content="Accepter les connexions vers cet ordinateur tant que PerrScale est ouvert"/>
+                    <CheckBox x:Name="Tray" Checked="OnToggle" Unchecked="OnToggle" Content="Garder PerrScale actif près de l'horloge quand je ferme la fenêtre"/>
+                </StackPanel>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource Section}" Header="SwissTransfer (mode rendu)">
+                <StackPanel>
+                    <TextBlock LineHeight="20" Margin="0,0,0,12" Text="Pour déposer seul les projets et les résultats, PerrScale a besoin d'un jeton de votre compte Infomaniak (gratuit). Créez-le sur leur site, puis collez-le ici. Sans jeton, le mode rendu utilise la connexion directe."/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="vérifier et enregistrer" Click="OnSaveToken" Margin="10,0,0,0"/>
+                        <PasswordBox x:Name="SwissToken" AutomationProperties.Name="Jeton Infomaniak"/>
+                    </DockPanel>
+                    <TextBlock x:Name="TokenNote" Style="{StaticResource Note}" FontSize="12.5" Margin="0,7,0,0" Text="Le jeton est chiffré sur cet ordinateur. Pendant un rendu, il passe par la session chiffrée et reste en mémoire sur le PC distant, jamais sur son disque."/>
+                    <Button Style="{StaticResource Link}" Content="créer un jeton sur le site d'Infomaniak" Click="OnTokenPage" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                </StackPanel>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl Style="{StaticResource Section}" Header="service Windows (facultatif)">
+                <DockPanel>
+                    <Button x:Name="ServiceButton" DockPanel.Dock="Right" Click="OnService" VerticalAlignment="Top" Margin="20,0,0,0"/>
+                    <StackPanel>
+                        <TextBlock x:Name="ServiceText" LineHeight="20"/>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Le mode portable s'arrête avec votre session et ne voit pas l'écran de verrouillage. Le service, lui, démarre avec Windows et permet de s'identifier à distance sur l'écran de connexion. Il exige les droits d'administrateur et s'enlève au même endroit."/>
+                    </StackPanel>
+                </DockPanel>
+            </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Section}" Header="mises à jour">
+                <DockPanel>
+                    <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="chercher maintenant" Click="OnCheckUpdate" VerticalAlignment="Top" Margin="20,0,0,0"/>
+                    <StackPanel>
+                        <TextBlock x:Name="UpdateText" LineHeight="20"/>
+                        <CheckBox x:Name="CheckUpdates" Checked="OnToggle" Unchecked="OnToggle" Margin="0,12,0,5" Content="Me proposer les nouvelles versions publiées sur GitHub"/>
+                        <CheckBox x:Name="InstallUpdates" Checked="OnToggle" Unchecked="OnToggle" Content="Les installer seul, quand aucune session n'est ouverte"/>
+                        <TextBlock Style="{StaticResource Note}" FontSize="13" Margin="0,10,0,0" Text="Seules les versions signées par l'auteur sont acceptées. Le service Windows, lui, se met à jour avec votre accord d'administrateur."/>
+                    </StackPanel>
+                </DockPanel>
+            </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Section}" Header="à propos"><TextBlock x:Name="About" Style="{StaticResource Note}"/></HeaderedContentControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

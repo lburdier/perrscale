@@ -1,0 +1,30 @@
+# Serveur PerrScale derrière Caddy (certificat HTTPS automatique).
+# Réseau de l'hôte : le service STUN doit voir la véritable adresse de chaque PC, que le réseau de Docker masquerait.
+services:
+  serveur:
+    build:
+      context: ..
+      dockerfile: deploiement/Dockerfile
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      Urls: http://127.0.0.1:5080
+      PerrScale__AccessKey: ${CLE_ACCES:?Définissez CLE_ACCES dans le fichier .env}
+      PerrScale__TrustForwardedHeaders: "true"
+      DOTNET_EnableDiagnostics: "0"
+
+  caddy:
+    image: caddy:2
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      DOMAINE: ${DOMAINE:?Définissez DOMAINE dans le fichier .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+volumes:
+  caddy:

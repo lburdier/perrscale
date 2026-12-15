@@ -1,0 +1,38 @@
+<UserControl x:Class="PerrScale.App.Pages.RenderList" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App">
+    <StackPanel>
+        <TextBlock x:Name="Notice" Margin="0,0,0,16" MaxWidth="760" HorizontalAlignment="Left" LineHeight="20" Visibility="Collapsed"/>
+        <ItemsControl x:Name="Items">
+            <ItemsControl.ItemTemplate><DataTemplate>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,18,0,20">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.3*"/></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,24,0">
+                            <a:TightText Text="{Binding Name}" Size="27" Tracking="-0.02" Fit="True" HorizontalAlignment="Left"/>
+                            <TextBlock Text="{Binding Where}" Style="{StaticResource Note}" Margin="0,6,0,0"/>
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Style="{StaticResource Primary}" Content="lancer le rendu" Click="OnLaunch" Visibility="{Binding LaunchVisibility}" Margin="0,0,16,6"/>
+                                <Button Style="{StaticResource Link}" Content="reprendre le rendu" Click="OnRetry" Visibility="{Binding RetryVisibility}" Margin="0,0,16,6"/>
+                                <Button Style="{StaticResource Link}" Content="reprendre le dépôt" Click="OnDeposit" Visibility="{Binding DepositVisibility}" Margin="0,0,16,6"/>
+                                <Button Style="{StaticResource Link}" Content="récupérer directement" Click="OnFetch" Visibility="{Binding FetchVisibility}" Margin="0,0,16,6" ToolTip="Télécharge le résultat par la connexion chiffrée, sans passer par SwissTransfer"/>
+                                <Button Style="{StaticResource Link}" Content="annuler" Click="OnCancel" Visibility="{Binding CancelVisibility}" Margin="0,0,16,6"/>
+                                <Button Style="{StaticResource Link}" Content="retirer de la liste" Click="OnRemove" Visibility="{Binding RemoveVisibility}" Margin="0,0,16,6"/>
+                            </WrapPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,5,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Rectangle Width="7" Height="7" Fill="{Binding PhaseBrush}" Margin="0,2,9,0"/>
+                                <TextBlock Text="{Binding Phase}" TextWrapping="NoWrap"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Note}" FontSize="13" Margin="0,7,0,0"/>
+                            <ProgressBar Value="{Binding Percent, Mode=OneWay}" Visibility="{Binding BarVisibility}" Margin="0,10,0,0"/>
+                            <DockPanel Visibility="{Binding LinkVisibility}" Margin="0,12,0,0">
+                                <Button DockPanel.Dock="Right" Content="copier le lien" Click="OnCopy" IsEnabled="{Binding CanCopyLink}" ToolTip="{Binding CopyTip}" ToolTipService.ShowOnDisabled="True" Margin="14,0,0,0"/>
+                                <TextBlock Text="{Binding LinkText}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding LinkText}"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

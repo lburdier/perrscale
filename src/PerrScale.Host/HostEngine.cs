@@ -196,6 +196,8 @@ public sealed class HostEngine : IAsyncDisposable
         // Arrêt du programme ou de Windows : le contrôleur peut tenter de revenir (après un redémarrage, par exemple).
         await Task.WhenAll(_sessions.Values.Select(s => s.CloseAsync("L'ordinateur distant s'arrête ou redémarre.", final: false)));
         _cts.Cancel();
+        // Chaque session écrit encore « Fin de session » dans le journal : partir avant ferait perdre cette ligne.
+        for (var i = 0; i < 60 && !_sessions.IsEmpty; i++) await Task.Delay(50);
         _keepAwake?.Dispose();
     }
 

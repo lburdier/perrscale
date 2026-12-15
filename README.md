@@ -9,7 +9,7 @@ Contrôle à distance de vos ordinateurs Windows 10 et 11, en un seul exécutabl
 Il faut un serveur joignable par tous vos PC. Il les met en relation et sert de relais quand la connexion directe est impossible ; il ne peut pas lire les sessions.
 
 1. Déployez le serveur : [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md). Pour un essai sur un réseau local, lancez simplement `dist\serveur\win-x64\PerrScale.Server.exe`.
-2. Copiez `dist\PerrScale.exe` sur chaque PC et ouvrez-le. Dans **réglages**, indiquez l'adresse du serveur et sa clé d'accès.
+2. Copiez `dist\PerrScale.exe` sur chaque PC et ouvrez-le. Dans **réglages**, indiquez l'adresse du serveur et sa clé d'accès, ou importez-les depuis un fichier `perrscale.json`.
 3. Sur le PC qui contrôle, saisissez l'identifiant à 12 chiffres de l'autre, puis son code temporaire.
 
 Pour accéder à un PC sans personne devant : **accès et sécurité**, activez l'accès non assisté et définissez un mot de passe permanent. La double authentification est vivement conseillée.

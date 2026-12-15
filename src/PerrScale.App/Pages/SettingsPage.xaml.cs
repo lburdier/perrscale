@@ -1,5 +1,8 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
+using PerrScale.App.Windows;
 using PerrScale.Core.Rendering;
 using PerrScale.Core.Signaling;
 
@@ -54,6 +57,27 @@ public partial class SettingsPage : UserControl, IDisposable
         if (text.Length > 0 && ServerEndpoint.Normalize(text) is null) { ServerNote.Text = "Adresse non reconnue. Exemple : https://perrscale.mondomaine.fr"; return; }
         ServerNote.Text = "Enregistré.";
         _core.UpdateSettings(s => s with { ServerUrl = text, AccessKey = AccessKey.Password is { Length: > 0 } k ? k : null });
+    }
+
+    private void OnImportServer(object sender, RoutedEventArgs e)
+    {
+        var window = Window.GetWindow(this)!;
+        var dialog = new OpenFileDialog { Title = "Importer la configuration du serveur", Filter = "Configuration PerrScale|*.json|Tous les fichiers|*.*" };
+        if (dialog.ShowDialog(window) != true) return;
+        ServerFile file;
+        try { file = ServerFile.Read(dialog.FileName); }
+        catch (InvalidDataException x) { ImportNote.Text = x.Message; return; }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { ImportNote.Text = "Lecture impossible : " + x.Message; return; }
+
+        // Changer de serveur rend ce PC injoignable pour ceux qui restent sur l'ancien : jamais sans accord.
+        var current = _core.Settings.ServerUrl;
+        if (current.Length > 0 && ServerEndpoint.Normalize(current) != ServerEndpoint.Normalize(file.ServerUrl) &&
+            !DialogWindow.Confirm(window, "Changer de serveur", $"PerrScale utilisera {file.ServerUrl} à la place de {current}. Les ordinateurs restés sur l'ancien serveur ne pourront plus joindre celui-ci.", "Changer")) return;
+
+        Server.Text = file.ServerUrl;
+        AccessKey.Password = file.AccessKey ?? "";
+        _core.UpdateSettings(s => s with { ServerUrl = file.ServerUrl, AccessKey = file.AccessKey });
+        ImportNote.Text = file.AccessKey is null ? "Serveur importé." : "Serveur importé. La clé est lisible dans le fichier : supprimez-le s'il ne sert plus.";
     }
 
     private void OnToggle(object sender, RoutedEventArgs e)

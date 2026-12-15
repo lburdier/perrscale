@@ -61,13 +61,18 @@ L'adresse d'écoute se règle avec la variable `Urls`. `ASPNETCORE_URLS` est ign
 
 Copiez `PerrScale.exe` où vous voulez, dans un dossier où vous avez le droit d'écrire : les mises à jour en ont besoin.
 
-Pour ne pas saisir l'adresse du serveur sur chaque PC, posez un fichier `perrscale.json` à côté de l'exécutable. Il est lu au premier lancement :
+Pour ne pas saisir l'adresse et la clé du serveur sur chaque PC, préparez un fichier `perrscale.json` :
 
 ```json
 { "serverUrl": "https://perrscale.exemple.fr", "accessKey": "votre clé" }
 ```
 
-La clé y est lisible en clair : supprimez ce fichier après le premier lancement.
+Deux façons de l'utiliser :
+
+- **réglages > serveur > importer depuis un fichier**. L'adresse et la clé sont enregistrées, chiffrées, sur le PC. Le reste du fichier est ignoré, et PerrScale demande confirmation avant de remplacer un autre serveur.
+- À côté de `PerrScale.exe` : il est alors lu à chaque démarrage, tant qu'aucun réglage n'a été enregistré sur ce PC.
+
+La clé est lisible en clair dans ce fichier : supprimez-le après l'import.
 
 ## 3. Accès permanent (facultatif)
 

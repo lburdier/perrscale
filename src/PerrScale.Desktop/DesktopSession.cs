@@ -167,7 +167,7 @@ public sealed class DesktopSession : IDesktopSession
 
         using var capturer = ScreenCapturer.Create(view);
         if (_input is { } input) input.View = view;
-        if (!Post(Lane.Control, MessageType.ScreenInfo, Json.Write(new ScreenInfo(monitors, view.Id)))) return;
+        if (!Post(Lane.Control, MessageType.ScreenInfo, Json.Write(new ScreenInfo(Monitors.WithLabels(monitors), view.Id)))) return;
 
         _quality.Reset();
         var cursor = new CursorCapture();

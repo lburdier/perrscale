@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -48,7 +49,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
             id, saved?.PublicKey, core.Settings.DeviceName, this) { Render = RenderAsync };
         _session.StateChanged += (state, message) => Ui(() => OnState(state, message));
         _session.Authenticated += (access, key) => Ui(() => OnAuthenticated(access, key));
-        _session.ScreenChanged += s => Ui(() => ScreenTool.Content = s.Monitors.Length > 1 ? $"écran {ScreenLabel(s, s.Current)}" : "écran");
+        _session.ScreenChanged += s => Ui(() => OnScreens(s));
         _session.DesktopStateChanged += s => Ui(() => OnDesktopState(s));
         _session.CursorShapeChanged += s => Ui(() => OnCursorShape(s));
         _session.CursorMoved += (x, y) => Ui(() => OnCursorMoved(x, y));
@@ -110,7 +111,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
 
     private void OnState(SessionState state, string? message)
     {
-        Tools.IsEnabled = state == SessionState.Connected;
+        Tools.IsEnabled = ScreenTabs.IsEnabled = state == SessionState.Connected;
         StatsArea.Visibility = state == SessionState.Connected ? Visibility.Visible : Visibility.Hidden;
         switch (state)
         {
@@ -338,8 +339,6 @@ public partial class ViewerWindow : Window, ICredentialPrompt
 
     // ---------------------------------------------------------------- barre d'outils
 
-    private static string ScreenLabel(ScreenInfo s, int id) => id == Monitors.AllMonitors ? "tous" : (Array.FindIndex(s.Monitors, m => m.Id == id) + 1).ToString();
-
     private void Open(UIElement target, params (string, bool, Action)[] items)
     {
         var menu = PerrScale.App.Ui.Menu(target, items);
@@ -349,13 +348,32 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         menu.IsOpen = true;
     }
 
-    private void OnScreens(object sender, RoutedEventArgs e)
+    /// <summary>Un onglet par écran distant, dans leur ordre sur le bureau, précédés de « tous les écrans ».</summary>
+    private void OnScreens(ScreenInfo screen)
     {
-        if (_session.Screen is not { } screen) return;
-        var items = screen.Monitors.Select((m, i) => ($"Écran {i + 1} - {m.Width} × {m.Height}{(m.Primary ? " (principal)" : "")}", m.Id == screen.Current, (Action)(() => Select(m.Id)))).ToList();
-        if (screen.Monitors.Length > 1) items.Add(("Tous les écrans", screen.Current == Monitors.AllMonitors, () => Select(Monitors.AllMonitors)));
-        Open(ScreenTool, [.. items]);
-        void Select(int id) => _ = _session.SetViewAsync(_session.View with { MonitorId = id });
+        ScreenBar.Visibility = screen.Monitors.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ScreenTabs.Children.Clear();
+        if (screen.Monitors.Length < 2) return;
+
+        Add(Monitors.AllMonitors, "AllScreensIcon", null, "Tous les écrans");
+        var titles = screen.Titles();
+        for (var i = 0; i < titles.Length; i++)
+        {
+            var m = screen.Monitors[i];
+            Add(m.Id, "ScreenIcon", titles[i], $"{titles[i]}, {m.Width} × {m.Height}{(m.Primary ? ", écran principal" : "")}");
+        }
+
+        void Add(int id, string icon, string? title, string description)
+        {
+            var tab = new RadioButton
+            {
+                Style = (Style)FindResource("ScreenTab"), Tag = FindResource(icon), ToolTip = description, IsChecked = id == screen.Current,
+                Content = title is null ? null : new TextBlock { Text = title, Margin = new Thickness(10, 0, 0, 0), MaxWidth = 200, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis }
+            };
+            AutomationProperties.SetName(tab, description);
+            tab.Checked += (_, _) => _ = _session.SetViewAsync(_session.View with { MonitorId = id });
+            ScreenTabs.Children.Add(tab);
+        }
     }
 
     private void OnQuality(object sender, RoutedEventArgs e)
@@ -440,6 +458,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
     {
         _fullScreen = !_fullScreen;
         FullScreen.Content = _fullScreen ? "quitter le plein écran" : "plein écran";
+        EndSession.Visibility = _fullScreen ? Visibility.Visible : Visibility.Collapsed; // la croix de Windows n'est plus là
         if (_fullScreen)
         {
             _beforeFullScreen = WindowState;

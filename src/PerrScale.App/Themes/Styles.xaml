@@ -114,6 +114,31 @@
         <Style.Triggers><Trigger Property="IsChecked" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger></Style.Triggers>
     </Style>
 
+    <!-- Onglet d'écran distant. Tag : dessin de l'icône. Comme la barre d'outils, ne prend jamais le focus. -->
+    <Geometry x:Key="ScreenIcon">M0.5,0.5 H15.5 V10.5 H0.5 Z M8,10.5 V13.5 M4.5,13.5 H11.5</Geometry>
+    <Geometry x:Key="AllScreensIcon">M4.5,4.5 H15.5 V13.5 H4.5 Z M11.5,4.5 V0.5 H0.5 V9.5 H4.5</Geometry>
+    <Style x:Key="ScreenTab" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontSize" Value="14"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Back" Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Margin="16,10">
+                        <Path Data="{TemplateBinding Tag}" Stroke="{TemplateBinding Foreground}" StrokeThickness="1" Width="16" Height="14" VerticalAlignment="Center" SnapsToDevicePixels="True"/>
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Border x:Name="Mark" Height="2" VerticalAlignment="Bottom"/>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter TargetName="Back" Property="Background" Value="{DynamicResource SurfaceHover}"/><Setter TargetName="Mark" Property="Background" Value="{DynamicResource Accent}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
     <Style x:Key="Nav" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontSize" Value="15"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
         <Setter Property="HorizontalAlignment" Value="Left"/>

@@ -30,6 +30,34 @@ internal static unsafe class Native
     [DllImport("user32")] public static extern bool EnumDisplayMonitors(nint hdc, nint clip, MonitorEnumProc callback, nint data);
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfoW(nint monitor, ref MONITORINFOEX info);
     [DllImport("user32")] public static extern int GetSystemMetrics(int index);
+
+    // Noms commerciaux des écrans. Seuls les champs utiles sont nommés ; les tailles sont celles de wingdi.h.
+    public const uint QDC_ONLY_ACTIVE_PATHS = 2, DISPLAYCONFIG_GET_SOURCE_NAME = 1, DISPLAYCONFIG_GET_TARGET_NAME = 2, DISPLAYCONFIG_OUTPUT_INTERNAL = 0x80000000;
+    [StructLayout(LayoutKind.Explicit, Size = 72)]
+    public struct DISPLAYCONFIG_PATH_INFO
+    {
+        [FieldOffset(0)] public long SourceAdapter;
+        [FieldOffset(8)] public uint SourceId;
+        [FieldOffset(20)] public uint TargetAdapterLow;
+        [FieldOffset(24)] public int TargetAdapterHigh;
+        [FieldOffset(28)] public uint TargetId;
+    }
+    [StructLayout(LayoutKind.Explicit, Size = 64)] public struct DISPLAYCONFIG_MODE_INFO;
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] public struct DISPLAYCONFIG_HEADER { public uint Type; public int Size; public long Adapter; public uint Id; }
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] public struct DISPLAYCONFIG_SOURCE_NAME { public DISPLAYCONFIG_HEADER Header; public fixed char Device[32]; }
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    public struct DISPLAYCONFIG_TARGET_NAME
+    {
+        public DISPLAYCONFIG_HEADER Header;
+        public uint Flags, Technology;
+        public ushort Manufacturer, Product;
+        public uint Connector;
+        public fixed char FriendlyName[64];
+        public fixed char DevicePath[128];
+    }
+    [DllImport("user32")] public static extern int GetDisplayConfigBufferSizes(uint flags, out int paths, out int modes);
+    [DllImport("user32")] public static extern int QueryDisplayConfig(uint flags, ref int paths, DISPLAYCONFIG_PATH_INFO* path, ref int modes, DISPLAYCONFIG_MODE_INFO* mode, nint topology);
+    [DllImport("user32")] public static extern int DisplayConfigGetDeviceInfo(void* request);
     public const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
 
     // ---- GDI

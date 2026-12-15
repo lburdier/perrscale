@@ -87,8 +87,28 @@ public sealed record Goodbye(string Reason, bool Final);
 
 // ---------------------------------------------------------------- bureau
 
-public sealed record MonitorInfo(int Id, string Name, int X, int Y, int Width, int Height, bool Primary);
-public sealed record ScreenInfo(MonitorInfo[] Monitors, int Current);
+/// <param name="Name">Nom du périphérique Windows (« \\.\DISPLAY1 »), qui sert à la capture.</param>
+public sealed record MonitorInfo(int Id, string Name, int X, int Y, int Width, int Height, bool Primary)
+{
+    /// <summary>Nom commercial de l'écran. Absent si Windows l'ignore, ou si l'hôte est en version 1.0.1 ou antérieure.</summary>
+    public string? Label { get; init; }
+}
+
+public sealed record ScreenInfo(MonitorInfo[] Monitors, int Current)
+{
+    private const int MaxTitle = 40;
+
+    /// <summary>Un titre à afficher par écran, dans le même ordre. Deux écrans du même modèle sont numérotés.</summary>
+    public string[] Titles()
+    {
+        // Ces noms viennent de l'autre ordinateur : une seule ligne, de longueur bornée.
+        var names = Monitors.Select(m => new string((m.Label ?? "").Where(c => !char.IsControl(c)).Take(MaxTitle).ToArray()).Trim()).ToArray();
+        return [.. names.Select((name, i) =>
+            name.Length == 0 ? $"écran {i + 1}"
+            : names.Count(n => n == name) > 1 ? $"{name} ({names.Take(i + 1).Count(n => n == name)})"
+            : name)];
+    }
+}
 
 public enum DesktopStatus { Normal, Locked, SecureUnavailable, Switching }
 public sealed record DesktopState(DesktopStatus Status, string? Message = null);

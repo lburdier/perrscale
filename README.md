@@ -18,7 +18,7 @@ Pour accéder à un PC sans personne devant : **accès et sécurité**, activez 
 
 | | |
 |---|---|
-| Écran | Temps réel, plusieurs écrans, qualité adaptée au débit, latence affichée |
+| Écran | Temps réel, un onglet par écran distant ou tous à la fois, qualité adaptée au débit, latence affichée |
 | Commande | Clavier, souris, touches Windows, presse-papiers, transfert de fichiers et de dossiers, alimentation |
 | Réseau | Connexion directe entre réseaux différents, sinon relais ; reconnexion automatique |
 | Ordinateurs | Liste avec état en direct, plusieurs sessions à la fois, appareils de confiance, réveil par le réseau |

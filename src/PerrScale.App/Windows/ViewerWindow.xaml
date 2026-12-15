@@ -39,6 +39,14 @@
         </Border>
 
         <Border x:Name="Bar" Grid.Row="0" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" MouseLeave="OnBarLeave">
+            <StackPanel>
+            <!-- Écrans de l'ordinateur distant ; absent s'il n'en a qu'un. -->
+            <Border x:Name="ScreenBar" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Visibility="Collapsed">
+                <DockPanel>
+                    <Button x:Name="EndSession" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="✕" FontSize="15" Padding="18,8" Click="OnClose" Visibility="Collapsed" ToolTip="Terminer la session" AutomationProperties.Name="Terminer la session"/>
+                    <WrapPanel x:Name="ScreenTabs"/>
+                </DockPanel>
+            </Border>
             <DockPanel Margin="8,4" LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <StackPanel x:Name="StatsArea" VerticalAlignment="Center" Margin="10,0">
@@ -48,7 +56,6 @@
                     <Button x:Name="FullScreen" Style="{StaticResource Tool}" Content="plein écran" Click="OnFullScreen" ToolTip="Ctrl+Alt+Entrée"/>
                 </StackPanel>
                 <WrapPanel x:Name="Tools" IsEnabled="False">
-                    <Button x:Name="ScreenTool" Style="{StaticResource Tool}" Content="écran" Click="OnScreens"/>
                     <Button x:Name="QualityTool" Style="{StaticResource Tool}" Content="qualité" Click="OnQuality"/>
                     <Button x:Name="SasTool" Style="{StaticResource Tool}" Content="Ctrl+Alt+Suppr" Click="OnSecureAttention"/>
                     <ToggleButton x:Name="SystemKeys" Style="{StaticResource ToolToggle}" Content="touches Windows" IsChecked="True" Checked="OnSystemKeys" Unchecked="OnSystemKeys" ToolTip="Envoie la touche Windows et Alt+Tab à l'ordinateur distant"/>
@@ -59,6 +66,7 @@
                     <Button x:Name="TrustTool" Style="{StaticResource Tool}" Content="faire confiance" Click="OnTrust" Visibility="Collapsed" ToolTip="Enregistre cet appareil sur l'ordinateur distant pour ne plus saisir de mot de passe"/>
                 </WrapPanel>
             </DockPanel>
+            </StackPanel>
         </Border>
     </Grid>
 </Window>

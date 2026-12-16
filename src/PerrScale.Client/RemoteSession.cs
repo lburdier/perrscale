@@ -71,6 +71,7 @@ public sealed class RemoteSession : IAsyncDisposable
     public event Action<int, int>? CursorMoved;
     public event Action<ClipboardContent>? ClipboardReceived;
     public event Action<PowerResult>? PowerCompleted;
+    public event Action<string>? UnlockFailed;
     public event Action<EnrollResult>? EnrollCompleted;
     public event Action<RenderLaunched>? RenderLaunched;
     public event Action<HealthReport>? HealthReceived;
@@ -195,6 +196,7 @@ public sealed class RemoteSession : IAsyncDisposable
             case MessageType.CursorShape: CursorShapeChanged?.Invoke(CursorShapeMessage.Read(m.Body)); break;
             case MessageType.CursorPosition when m.Body.Length == 8: CursorMoved?.Invoke(BitConverter.ToInt32(m.Body), BitConverter.ToInt32(m.Body, 4)); break;
             case MessageType.Clipboard: ClipboardReceived?.Invoke(ClipboardContent.Read(m.Body)); break;
+            case MessageType.UnlockFailed: UnlockFailed?.Invoke(Json.Read<UnlockFailed>(m.Body).Error); break;
             case MessageType.PowerResult: PowerCompleted?.Invoke(Json.Read<PowerResult>(m.Body)); break;
             case MessageType.HealthReport: HealthReceived?.Invoke(Json.Read<HealthReport>(m.Body)); break;
             case MessageType.RenderLaunched: RenderLaunched?.Invoke(Json.Read<RenderLaunched>(m.Body)); break;
@@ -335,6 +337,7 @@ public sealed class RemoteSession : IAsyncDisposable
     public Task TypeTextAsync(string text) => SendAsync(MessageType.TypeText, Encoding.UTF8.GetBytes(text));
     public Task SendClipboardAsync(ClipboardContent c) => SendAsync(MessageType.Clipboard, c.Write(), Lane.Bulk);
     public Task PowerAsync(PowerAction action) => SendAsync(MessageType.PowerRequest, Json.Write(new PowerRequest(action)));
+    public Task UnlockAsync(string secret) => SendAsync(MessageType.Unlock, Json.Write(new UnlockRequest(secret)));
     public Task RequestHealthAsync() => SendAsync(MessageType.HealthRequest, ReadOnlyMemory<byte>.Empty);
     public Task LaunchRenderAsync(RenderLaunch launch) => SendAsync(MessageType.RenderLaunch, Json.Write(launch));
     public Task EnrollAsync() => SendAsync(MessageType.EnrollRequest, ReadOnlyMemory<byte>.Empty);

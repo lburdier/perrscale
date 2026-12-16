@@ -3,6 +3,10 @@
     <StackPanel Margin="24,20">
         <TextBlock x:Name="Message" LineHeight="20"/>
         <TextBox x:Name="Input" Margin="0,12,0,0" Visibility="Collapsed"/>
+        <StackPanel x:Name="SecretForm" Margin="0,14,0,0" Visibility="Collapsed">
+            <PasswordBox x:Name="Secret" FontSize="17" AutomationProperties.Name="Mot de passe ou code PIN Windows"/>
+            <CheckBox x:Name="Keep" Margin="0,14,0,0"/>
+        </StackPanel>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
             <Button Content="annuler" IsCancel="True" MinWidth="96" Margin="0,0,10,0"/>
             <Button x:Name="Ok" Style="{StaticResource Primary}" IsDefault="True" MinWidth="110" Click="OnOk"/>

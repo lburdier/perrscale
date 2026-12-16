@@ -19,6 +19,7 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
         public readonly CancellationTokenSource Kicked = new();
         public bool AcceptsConnections;
         public volatile string[] Watched = [];
+        public string? Code;
         public void Send(SignalMessage m) => Outbox.Writer.TryWrite(m);
     }
 
@@ -28,7 +29,8 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
     private readonly ConcurrentDictionary<string, Device> _devices = new();
     private readonly ConcurrentDictionary<string, Presence> _presence = new();
     private readonly ConcurrentDictionary<string, Pending> _pending = new();
-    private readonly RateLimiter _registrations = new(60), _connects = new(30), _messages = new(600);
+    private readonly Dictionary<string, string> _codes = []; // première moitié d'un code → identifiant
+    private readonly RateLimiter _registrations = new(60), _connects = new(30), _messages = new(600), _lookups = new(10);
 
     public int OnlineDevices => _devices.Count;
 
@@ -80,11 +82,12 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
             existing.Kicked.CancelAfter(TimeSpan.FromSeconds(1));
         }
         _devices[device.Id] = device;
+        if (existing is not null) SetCode(existing, null);
         await SendAsync(socket, new SignalMessage(SignalType.Registered)
         {
-            Id = device.Id, StunPort = options.StunPort > 0 ? options.StunPort : null, StunServers = options.StunServers
+            Id = device.Id, StunPort = options.StunPort > 0 ? options.StunPort : null, StunServers = options.StunServers, Codes = true
         }, cts.Token);
-        if (device.AcceptsConnections) UpdatePresence(device.Id, m.State ?? PresenceState.Online, m.Watchers ?? []);
+        if (device.AcceptsConnections) { UpdatePresence(device.Id, m.State ?? PresenceState.Online, m.Watchers ?? []); SetCode(device, m.Code); }
         log.LogInformation("{Id} en ligne", device.Id);
         return device;
     }
@@ -124,6 +127,16 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
 
             case SignalType.State when device.AcceptsConnections && m.State is { } state and not PresenceState.Offline:
                 UpdatePresence(device.Id, state, m.Watchers ?? []);
+                SetCode(device, m.Code);
+                break;
+
+            case SignalType.Resolve when m is { Request: { Length: <= 64 } question, Code: { } code }:
+                string? owner = null;
+                var allowed = _lookups.Allow(device.Id);
+                if (allowed) lock (_codes) _codes.TryGetValue(code, out owner);
+                device.Send(owner is not null
+                    ? new SignalMessage(SignalType.Resolved) { Request = question, Id = owner }
+                    : new SignalMessage(SignalType.Failed) { Request = question, Error = allowed ? "Code inconnu ou déjà utilisé. Vérifiez-le, ou demandez-en un nouveau." : "Trop de codes essayés ; patientez une minute." });
                 break;
 
             case SignalType.Watch when m.Ids is { Length: <= 500 } ids:
@@ -174,6 +187,20 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
 
     private static string[] Limit(string[]? candidates) => (candidates ?? []).Where(c => c.Length <= 64).Take(16).ToArray();
 
+    // ---------------------------------------------------------------- codes de connexion
+
+    /// <summary>Chaque hôte a au plus un code en cours. En cas de doublon, c'est le dernier arrivé qui en tire un autre.</summary>
+    private void SetCode(Device device, string? code)
+    {
+        lock (_codes)
+        {
+            if (device.Code is { } old && old != code) { _codes.Remove(old); device.Code = null; }
+            if (code is not { Length: 4 } || device.Code == code || !_devices.TryGetValue(device.Id, out var current) || current != device) return;
+            if (_codes.TryAdd(code, device.Id)) device.Code = code;
+            else device.Send(new SignalMessage(SignalType.CodeTaken));
+        }
+    }
+
     // ---------------------------------------------------------------- présence
 
     private void UpdatePresence(string id, PresenceState state, string[] watchers)
@@ -185,6 +212,7 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
     private void OnDisconnected(Device device)
     {
         log.LogInformation("{Id} hors ligne", device.Id);
+        SetCode(device, null);
         if (!device.AcceptsConnections) return;
         // Une machine qui a annoncé sa mise en veille reste « en veille » dans le tableau de bord.
         if (_presence.TryGetValue(device.Id, out var p) && p.State != PresenceState.Sleeping) _presence.TryRemove(device.Id, out _);

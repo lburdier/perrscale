@@ -44,7 +44,6 @@ public partial class SettingsPage : UserControl, IDisposable
         var outdated = installed && Version.TryParse(_core.Service!.Version, out var v) && v < UpdateCenter.Current;
         ServiceText.Text = installed ? $"Installé (version {_core.Service!.Version}). C'est lui qui reçoit les connexions.{(outdated ? $" Cette application est plus récente ({UpdateCenter.Current}) : mettez-le à jour." : "")}" : "Non installé.";
         ServiceButton.Content = outdated ? "mettre à jour" : installed ? "configurer" : "installer";
-        Accept.IsEnabled = !installed;
         if (ServerEndpoint.Normalize(_core.Settings.ServerUrl) is { } url)
             ServerNote.Text = url.Scheme == "ws"
                 ? "Liaison avec le serveur non chiffrée (http). Les sessions restent chiffrées de bout en bout, mais préférez une adresse https en production."

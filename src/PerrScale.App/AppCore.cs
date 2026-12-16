@@ -46,6 +46,8 @@ public sealed record SavedComputer(string Id, string Name)
     public bool ServiceMode { get; init; }
     /// <summary>Nom choisi par l'utilisateur : la prochaine connexion ne l'écrase pas.</summary>
     public bool Renamed { get; init; }
+    /// <summary>Mot de passe ou code PIN Windows de cet ordinateur, mémorisé seulement si l'utilisateur l'a demandé. Chiffré avec le reste des réglages.</summary>
+    public string? UnlockSecret { get; init; }
     public DateTimeOffset? LastConnected { get; init; }
 }
 
@@ -129,9 +131,12 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
     public HealthCenter Health { get; }
     public UpdateCenter Updates { get; }
 
-    /// <summary>Non null quand le service est installé : c'est alors lui, et non cette fenêtre, qui reçoit les connexions.</summary>
+    /// <summary>
+    /// Non null quand le service est installé : c'est alors lui qui reçoit les connexions permanentes. Cette fenêtre ne garde
+    /// que les codes, avec les droits de l'utilisateur : un code n'ouvre donc jamais un accès de niveau système.
+    /// </summary>
     public ServicePublicInfo? Service { get; private set; }
-    public bool HostsConnections => Service is null && Settings.AcceptConnections;
+    public bool HostsConnections => Settings.AcceptConnections;
     public string DisplayedId => Service?.Id ?? Identity.Id;
 
     public event Action? Changed;
@@ -171,6 +176,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
             _presence.Clear();
         }
         Service = ServiceInstaller.PublicInfo;
+        Host.AttendedOnly = Service is not null;
         if (HostsConnections) { if (Host.AccessCode is null) Host.RegenerateAccessCode(); }
         else Host.DisableAccessCode();
 
@@ -216,11 +222,17 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
     public void Remember(SavedComputer computer) => UpdateSettings(s => s with { Computers = [.. s.Computers.Where(c => c.Id != computer.Id), computer] });
     public void Forget(string id) { Health.Forget(id); UpdateSettings(s => s with { Computers = [.. s.Computers.Where(c => c.Id != id)] }); }
 
-    public void OpenViewer(string id)
+    /// <param name="code">Code de connexion déjà saisi, présenté à la place du mot de passe.</param>
+    /// <param name="unlock">Propose le déverrouillage dès que l'écran de connexion Windows apparaît.</param>
+    public void OpenViewer(string id, string? code = null, bool unlock = false)
     {
         // Une fenêtre par ordinateur, autant d'ordinateurs que l'on veut.
-        if (Application.Current.Windows.OfType<ViewerWindow>().FirstOrDefault(v => v.TargetId == id) is { } open) { open.Activate(); return; }
-        new ViewerWindow(this, id).Show();
+        if (Application.Current.Windows.OfType<ViewerWindow>().FirstOrDefault(v => v.TargetId == id) is { } open)
+        {
+            if (!open.Ended) { open.Activate(); if (unlock) open.Unlock(); return; }
+            open.Close();
+        }
+        new ViewerWindow(this, id, code, unlock).Show();
     }
 
     /// <summary>Réveille une machine : directement si elle est sur ce réseau, et via les autres machines allumées qui nous font confiance.</summary>

@@ -33,11 +33,15 @@ public partial class ViewerWindow : Window, ICredentialPrompt
     private CursorShapeMessage? _cursorShape;
     private string? _stickyNotice;
     private bool _menuOpen, _fullScreen, _closed;
+    private string? _code;
+    private bool _canUnlock, _unlockOnArrival;
+    private int _unlockAttempt;
+    private (string Secret, bool Keep, bool Saved)? _unlocking;
     private WindowState _beforeFullScreen;
 
-    public ViewerWindow(AppCore core, string id)
+    public ViewerWindow(AppCore core, string id, string? code = null, bool unlock = false)
     {
-        (_core, TargetId) = (core, id);
+        (_core, TargetId, _code, _unlockOnArrival) = (core, id, code, unlock);
         InitializeComponent();
         App.ThemeTitleBar(this);
         var saved = Saved;
@@ -55,6 +59,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         _session.CursorMoved += (x, y) => Ui(() => OnCursorMoved(x, y));
         _session.ClipboardReceived += c => _clipboard?.Set(c);
         _session.PowerCompleted += r => Ui(() => { if (!r.Ok) ShowNotice(r.Error ?? "L'action a échoué."); });
+        _session.UnlockFailed += error => Ui(() => OnUnlockFailed(error));
         _session.EnrollCompleted += r => Ui(() =>
         {
             ShowNotice(r.Ok ? $"{DisplayName} reconnaîtra désormais cet appareil : plus besoin de mot de passe." : r.Error ?? "L'appareil n'a pas été enregistré.");
@@ -90,6 +95,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
 
     private void Ui(Action action) => Dispatcher.BeginInvoke(() => { if (!_closed) action(); });
     public void RetryNow() => _session.RetryNow();
+    public bool Ended => _session.State == SessionState.Closed;
 
     // ---------------------------------------------------------------- états
 
@@ -111,6 +117,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
 
     private void OnState(SessionState state, string? message)
     {
+        if (state != SessionState.Connected) { SetCanUnlock(false); _unlocking = null; }
         Tools.IsEnabled = ScreenTabs.IsEnabled = state == SessionState.Connected;
         StatsArea.Visibility = state == SessionState.Connected ? Visibility.Visible : Visibility.Hidden;
         switch (state)
@@ -137,9 +144,9 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         var host = access.Host!;
         var saved = Saved;
         var name = saved is { Renamed: true } ? saved.Name : host.Name;
-        _core.Remember(new SavedComputer(TargetId, name)
+        if (saved is not null || !host.OneTime) _core.Remember((saved ?? new SavedComputer(TargetId, name)) with
         {
-            PublicKey = hostKey, MacAddresses = host.MacAddresses, OperatingSystem = host.OperatingSystem, ServiceMode = host.ServiceMode, LastConnected = DateTimeOffset.Now, Renamed = saved?.Renamed ?? false
+            Name = name, PublicKey = hostKey, MacAddresses = host.MacAddresses, OperatingSystem = host.OperatingSystem, ServiceMode = host.ServiceMode, LastConnected = DateTimeOffset.Now
         });
         DisplayName = name;
         Title = $"{name} - PerrScale";
@@ -164,6 +171,79 @@ public partial class ViewerWindow : Window, ICredentialPrompt
             _ => state.Message
         };
         ShowSticky();
+        SetCanUnlock(state.CanUnlock && Allows(SessionPermissions.ControlInput));
+        if (state.Status == DesktopStatus.Normal)
+        {
+            _unlockOnArrival = false;
+            if (_unlocking is not { } done) return;
+            _unlocking = null;
+            if (done.Keep) Keep(done.Secret); // seulement maintenant : un mot de passe erroné n'est jamais mémorisé
+            ShowNotice(done.Keep ? $"{DisplayName} est déverrouillé. Son mot de passe est mémorisé sur cet ordinateur." : $"{DisplayName} est déverrouillé.");
+        }
+        else if (_canUnlock && _unlockOnArrival) { _unlockOnArrival = false; Unlock(); }
+        else if (_canUnlock && _unlocking is null) ShowNotice($"{DisplayName} est verrouillé. Cliquez sur « déverrouiller », ou tapez votre mot de passe Windows directement.");
+    }
+
+    // ---------------------------------------------------------------- déverrouillage
+
+    private void SetCanUnlock(bool value)
+    {
+        _canUnlock = value;
+        UnlockTool.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        TypeTool.Visibility = value ? Visibility.Collapsed : Visibility.Visible; // inutile sur l'écran de connexion, et la barre tient ainsi sur une ligne
+    }
+
+    private void Keep(string? secret) { if (Saved is { } s && s.UnlockSecret != secret) _core.Remember(s with { UnlockSecret = secret }); }
+
+    private void OnUnlock(object sender, RoutedEventArgs e)
+    {
+        if (Saved?.UnlockSecret is null) { Unlock(); return; }
+        Open(UnlockTool,
+            ("Déverrouiller", false, Unlock),
+            ("Avec un autre mot de passe…", false, AskUnlock),
+            ("Oublier le mot de passe mémorisé", false, () => { Keep(null); ShowNotice("Mot de passe oublié. Il vous sera demandé la prochaine fois."); }));
+    }
+
+    /// <summary>Déverrouille avec le mot de passe mémorisé, ou le demande.</summary>
+    public void Unlock()
+    {
+        if (!_canUnlock || _unlocking is not null) return;
+        if (Saved?.UnlockSecret is { } secret) Send(secret, keep: false, saved: true);
+        else AskUnlock();
+    }
+
+    private void AskUnlock()
+    {
+        if (DialogWindow.AskSecret(this, $"Déverrouiller {DisplayName}", $"Mot de passe Windows du compte affiché sur {DisplayName}, ou code PIN si c'est lui que l'écran demande. Il est envoyé chiffré, et c'est Windows qui le vérifie.",
+                "Déverrouiller", "Mémoriser sur cet ordinateur, chiffré par Windows. Toute personne qui utilise votre session ici pourra alors déverrouiller l'autre PC.") is { } answer)
+            Send(answer.Secret, answer.Keep, saved: false);
+    }
+
+    private void Send(string secret, bool keep, bool saved)
+    {
+        if (!_canUnlock || _unlocking is not null) return; // déverrouillé entre-temps
+        _unlocking = (secret, keep, saved);
+        ShowNotice("Déverrouillage…");
+        _ = _session.UnlockAsync(secret);
+        _ = GiveUpAsync();
+    }
+
+    /// <summary>L'hôte répond en 12 s environ ; sans nouvelles (session Windows qui change, coupure), on rend la main.</summary>
+    private async Task GiveUpAsync()
+    {
+        var attempt = ++_unlockAttempt;
+        await Task.Delay(TimeSpan.FromSeconds(25));
+        if (_closed || attempt != _unlockAttempt || _unlocking is null) return;
+        _unlocking = null;
+        ShowNotice("Pas de réponse au déverrouillage. Regardez l'écran distant avant de réessayer.");
+    }
+
+    private void OnUnlockFailed(string error)
+    {
+        var saved = _unlocking is { Saved: true };
+        _unlocking = null;
+        if (saved) Keep(null); // le réessayer à chaque fois finirait par bloquer le compte
+        ShowNotice(saved ? error + " Le mot de passe mémorisé a été oublié." : error);
     }
 
     private void ShowSticky()
@@ -191,12 +271,14 @@ public partial class ViewerWindow : Window, ICredentialPrompt
 
     public async Task<PasswordAnswer?> AskPasswordAsync(string? previousError, bool passwordAvailable, bool approvalAvailable, CancellationToken ct)
     {
+        // Le code déjà saisi sur l'accueil n'est présenté qu'une fois ; refusé, on redemande.
+        if (Interlocked.Exchange(ref _code, null) is { } code && previousError is null && passwordAvailable) return new PasswordAnswer(code, false);
         var answer = new TaskCompletionSource<PasswordAnswer?>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var _ = ct.Register(() => answer.TrySetCanceled());
         await Dispatcher.InvokeAsync(() =>
         {
             _passwordAnswer = answer;
-            ShowOverlay(DisplayName, previousError ?? (passwordAvailable ? "Saisissez le code temporaire affiché sur l'autre ordinateur, ou son mot de passe permanent." : "Cet ordinateur demande l'accord de la personne présente."),
+            ShowOverlay(DisplayName, previousError ?? (passwordAvailable ? "Saisissez le code affiché sur l'autre ordinateur, ou son mot de passe permanent." : "Cet ordinateur demande l'accord de la personne présente."),
                 password: passwordAvailable, approval: approvalAvailable);
             OverlayText.SetResourceReference(TextBlock.ForegroundProperty, previousError is null ? "Muted" : "Bad");
             Password.Clear();

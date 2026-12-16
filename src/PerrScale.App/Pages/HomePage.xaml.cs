@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using PerrScale.Core.Identity;
+using PerrScale.Core.Security;
 using PerrScale.Core.Signaling;
 using PerrScale.Core.Transport;
 
@@ -16,6 +17,7 @@ public partial class HomePage : UserControl, IDisposable
     {
         (_core, _navigate) = (core, navigate);
         InitializeComponent();
+        Say(TargetHelp);
         _core.Changed += Refresh;
         Refresh();
     }
@@ -34,10 +36,10 @@ public partial class HomePage : UserControl, IDisposable
         var code = _core.HostsConnections ? _core.Host.AccessCode : null;
         CodeSection.Visibility = Show(code is not null);
         CodeText.Text = code ?? "";
-        HostNote.Visibility = Show(code is null);
+        HostNote.Visibility = Show(code is null || _core.Service is not null);
         if (_core.Service is not null)
         {
-            HostNoteText.Text = "Le service PerrScale reçoit les connexions, même session verrouillée ou fermée. Connectez-vous avec le mot de passe permanent ou depuis un appareil de confiance.";
+            HostNoteText.Text = "Le service PerrScale reçoit les connexions, même session verrouillée ou fermée. Connectez-vous avec le mot de passe permanent ou depuis un appareil de confiance. Le code, lui, ne fonctionne que tant que cette fenêtre est ouverte et la session déverrouillée.";
             HostNoteAction.Content = "voir les accès";
         }
         else
@@ -53,7 +55,7 @@ public partial class HomePage : UserControl, IDisposable
             Detail = $"{DeviceId.Format(s.PeerId)} · {(s.Kind == TransportKind.Direct ? "connexion directe" : "via le relais")} · depuis {s.Since:HH:mm}"
         }).ToList();
         NoSession.Visibility = Show(sessions.Count == 0);
-        if (_core.Service is not null) NoSession.Text = "Les sessions reçues par le service sont signalées par la bannière en haut de l'écran.";
+        if (_core.Service is not null) NoSession.Text = "Personne n'utilise le code en ce moment. Les sessions reçues par le service sont signalées par la bannière en haut de l'écran.";
     }
 
     private void OnOpenSettings(object sender, RoutedEventArgs e) => _navigate("settings");
@@ -69,15 +71,33 @@ public partial class HomePage : UserControl, IDisposable
 
     private void OnTargetKey(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) OnConnect(sender, e); }
 
-    private void OnConnect(object sender, RoutedEventArgs e)
+    private const string TargetHelp = "Saisissez le code affiché sur l'autre ordinateur. Avec un mot de passe permanent, saisissez plutôt son identifiant à 12 chiffres.";
+
+    private void Say(string text, bool problem = false)
     {
+        TargetNote.Text = text;
+        TargetNote.SetResourceReference(TextBlock.ForegroundProperty, problem ? "Bad" : "Muted");
+    }
+
+    private async void OnConnect(object sender, RoutedEventArgs e)
+    {
+        if (!ConnectButton.IsEnabled) return;
+        if (_core.Signaling is not { } signaling) { Say("Configurez d'abord l'adresse du serveur dans les réglages.", problem: true); return; }
         var id = DeviceId.Parse(Target.Text);
-        var problem = id is null ? "Un identifiant comporte 12 chiffres, par exemple 123 456 789 012."
-            : id == _core.DisplayedId ? "C'est l'identifiant de cet ordinateur. Saisissez celui de l'autre machine."
-            : _core.Signaling is null ? "Configurez d'abord l'adresse du serveur dans les réglages." : null;
-        TargetNote.Text = problem ?? "Saisissez les 12 chiffres affichés sur l'autre ordinateur.";
-        TargetNote.SetResourceReference(TextBlock.ForegroundProperty, problem is null ? "Muted" : "Bad");
-        if (problem is null) _core.OpenViewer(id!);
+        var code = id is null ? AccessCode.Parse(Target.Text) : null;
+        if (id is null && code is null) { Say("Saisissez un code de 8 caractères, par exemple ABCD-2345, ou un identifiant de 12 chiffres.", problem: true); return; }
+        if (code is not null)
+        {
+            ConnectButton.IsEnabled = false;
+            Say("Recherche de l'ordinateur qui affiche ce code…");
+            try { id = await signaling.ResolveCodeAsync(code, CancellationToken.None); }
+            catch (SignalingException x) { Say(x.Message, problem: true); return; }
+            finally { ConnectButton.IsEnabled = true; }
+        }
+        if (id == _core.DisplayedId || id == _core.Identity.Id) { Say("Vous êtes sur cet ordinateur : saisissez le code ou l'identifiant de l'autre.", problem: true); return; }
+        Say(TargetHelp);
+        if (code is not null) Target.Clear(); // il ne resservira pas
+        _core.OpenViewer(id!, code);
     }
 
     private void OnDisconnect(object sender, RoutedEventArgs e) => _ = _core.Host.DisconnectAsync((int)((Button)sender).Tag);

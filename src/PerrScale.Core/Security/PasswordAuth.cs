@@ -111,6 +111,20 @@ public static class AccessCode
     /// <summary>Code de session temporaire affiché à l'écran de l'hôte (≈ 40 bits, protégé par la limitation de tentatives).</summary>
     public static string New() => RandomNumberGenerator.GetString(Alphabet, 4) + "-" + RandomNumberGenerator.GetString(Alphabet, 4);
 
+    /// <summary>
+    /// Première moitié, connue du serveur : elle lui sert à retrouver l'ordinateur. La seconde n'est jamais transmise ;
+    /// le code entier n'est prouvé qu'à l'hôte, par SRP.
+    /// </summary>
+    public static string LookupKey(string code) => code[..4];
+
+    /// <summary>Code saisi par l'utilisateur, remis en forme ; null si ce n'en est pas un.</summary>
+    public static string? Parse(string? input)
+    {
+        if (input is null || input.Any(c => !char.IsAsciiLetterOrDigit(c) && !char.IsWhiteSpace(c) && c != '-')) return null;
+        var code = Normalize(input);
+        return code.Length == 9 && code.All(c => c == '-' || Alphabet.Contains(c)) ? code : null;
+    }
+
     /// <summary>« abcd efgh », « ABCDEFGH » et « ABCD-EFGH » désignent le même code.</summary>
     public static string Normalize(string input)
     {

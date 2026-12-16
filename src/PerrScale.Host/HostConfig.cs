@@ -24,7 +24,7 @@ public sealed record HostConfig
     public long LastTotpStep { get; init; }
     public int MfaRememberHours { get; init; }
 
-    /// <summary>Demande une confirmation à l'écran même quand le code temporaire est correct.</summary>
+    /// <summary>Demande une confirmation à l'écran même quand le code de connexion est correct.</summary>
     public bool ConfirmAttended { get; init; }
 
     /// <summary>Un appareil authentifié par le mot de passe permanent peut s'enregistrer comme appareil de confiance.</summary>

@@ -65,8 +65,18 @@ public sealed class HostEngine : IAsyncDisposable
     public HostEngineOptions Options { get; }
     internal AttemptLimiter Limiter { get; } = new();
 
-    /// <summary>Code temporaire de l'assistance ponctuelle ; null quand elle est désactivée (mode service).</summary>
+    /// <summary>Code de connexion, valable une seule fois ; null quand il est désactivé (mode service).</summary>
     public string? AccessCode { get; private set; }
+    private const int MaxCodeFailures = 5;
+    private int _codeFailures;
+
+    /// <summary>
+    /// N'accepte que le code affiché et l'accord à l'écran. Sert quand le service est installé : lui seul gère alors
+    /// le mot de passe permanent et les appareils de confiance.
+    /// </summary>
+    public bool AttendedOnly { get; set; }
+    internal HostConfig Access => Restrict(Config.Current);
+    private HostConfig Restrict(HostConfig c) => AttendedOnly ? c with { UnattendedEnabled = false } : c;
     public event Action? AccessCodeChanged;
     public event Action? SessionsChanged;
 
@@ -74,11 +84,29 @@ public sealed class HostEngine : IAsyncDisposable
 
     public void RegenerateAccessCode()
     {
-        AccessCode = Core.Security.AccessCode.New();
+        _codeFailures = 0;
+        SetAccessCode(Core.Security.AccessCode.New());
+    }
+
+    public void DisableAccessCode() => SetAccessCode(null);
+
+    /// <summary>Le serveur ne reçoit que la première moitié du code, qui lui sert à retrouver cet ordinateur.</summary>
+    private void SetAccessCode(string? code)
+    {
+        AccessCode = code;
+        SignalingClient[] clients;
+        lock (_signaling) clients = [.. _signaling];
+        foreach (var s in clients) _ = s.PublishCodeAsync(LookupKey);
         AccessCodeChanged?.Invoke();
     }
 
-    public void DisableAccessCode() { AccessCode = null; AccessCodeChanged?.Invoke(); }
+    private string? LookupKey => AccessCode is { } c ? Core.Security.AccessCode.LookupKey(c) : null;
+
+    /// <summary>Essais comptés tous appareils confondus : changer d'identité ne donne pas droit à d'autres essais sur le même code.</summary>
+    internal void CodeFailed()
+    {
+        if (AccessCode is not null && Interlocked.Increment(ref _codeFailures) >= MaxCodeFailures) RegenerateAccessCode();
+    }
 
     // ---------------------------------------------------------------- signalisation
 
@@ -87,6 +115,8 @@ public sealed class HostEngine : IAsyncDisposable
         lock (_signaling) _signaling.Add(signaling);
         signaling.IncomingConnection += HandleIncomingAsync;
         signaling.WakeRequested += OnWakeRequested;
+        signaling.CodeTaken += RegenerateAccessCode;
+        _ = signaling.PublishCodeAsync(LookupKey);
         _ = signaling.PublishStateAsync(_state, TrustedIds);
     }
 
@@ -95,6 +125,7 @@ public sealed class HostEngine : IAsyncDisposable
         lock (_signaling) _signaling.Remove(signaling);
         signaling.IncomingConnection -= HandleIncomingAsync;
         signaling.WakeRequested -= OnWakeRequested;
+        signaling.CodeTaken -= RegenerateAccessCode;
     }
 
     private IEnumerable<string> TrustedIds => Config.Current.Trusted.Select(t => t.Id);
@@ -166,6 +197,7 @@ public sealed class HostEngine : IAsyncDisposable
     private void OnConfigChanged(HostConfig config)
     {
         ApplyKeepAwake(config);
+        config = Restrict(config);
         foreach (var s in _sessions.Values) s.ReevaluateAccess(config);
         foreach (var (key, t) in _tickets)
             if (t.Level == AccessLevel.Trusted && (!config.UnattendedEnabled || config.Trusted.All(d => d.Id != t.PeerId))
@@ -207,5 +239,6 @@ public sealed class HostEngine : IAsyncDisposable
         typeof(HostEngine).Assembly.GetName().Version?.ToString(3) ?? "1.0.0",
         Options.ServiceMode,
         WakeOnLan.LocalMacAddresses(),
-        WakeOnLan.LocalNetworks().Select(n => n.Broadcast.ToString()).Distinct().ToArray());
+        WakeOnLan.LocalNetworks().Select(n => n.Broadcast.ToString()).Distinct().ToArray(),
+        AttendedOnly);
 }

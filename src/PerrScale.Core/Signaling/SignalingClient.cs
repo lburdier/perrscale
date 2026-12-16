@@ -6,6 +6,7 @@ using System.Net.WebSockets;
 using System.Security.Cryptography;
 using PerrScale.Core.Identity;
 using PerrScale.Core.Protocol;
+using PerrScale.Core.Security;
 using PerrScale.Core.Transport;
 
 namespace PerrScale.Core.Signaling;
@@ -45,6 +46,8 @@ public sealed class SignalingClient : IAsyncDisposable
     private TaskCompletionSource _retryNow = NewSignal();
     private string[] _watched = [], _watchers = [];
     private PresenceState _state = PresenceState.Online;
+    private string? _code;
+    private bool _serverKnowsCodes;
     private IReadOnlyList<(string, int)> _stun = [];
     private Task? _loop;
 
@@ -62,6 +65,8 @@ public sealed class SignalingClient : IAsyncDisposable
     public event Action? ConnectionChanged;
     public event Action<string, PresenceState>? PresenceChanged;
     public event Action<SignalMessage>? WakeRequested;
+    /// <summary>Un autre ordinateur affiche déjà un code commençant de la même façon : il faut en tirer un nouveau.</summary>
+    public event Action? CodeTaken;
 
     /// <summary>Connexion entrante établie : (identifiant annoncé par le serveur, transport).</summary>
     public event Func<string, ITransport, Task>? IncomingConnection;
@@ -135,11 +140,13 @@ public sealed class SignalingClient : IAsyncDisposable
                 AccessProof = string.IsNullOrEmpty(_server.AccessKey) ? null : SignalProof.Access(_server.AccessKey, challenge.Nonce),
                 AcceptsConnections = _acceptsConnections,
                 State = _state,
-                Watchers = _watchers
+                Watchers = _watchers,
+                Code = _code
             }, timeout.Token);
             var registered = await ReceiveAsync(socket, timeout.Token);
             if (registered?.Type != SignalType.Registered) throw new SignalingException(registered?.Error ?? "Enregistrement refusé par le serveur.");
             _stun = StunServers(registered);
+            _serverKnowsCodes = registered.Codes == true;
         }
 
         _socket = socket;
@@ -197,9 +204,10 @@ public sealed class SignalingClient : IAsyncDisposable
         switch (m.Type)
         {
             case SignalType.Presence when m.Id is not null && m.State is not null: PresenceChanged?.Invoke(m.Id, m.State.Value); break;
-            case SignalType.Accepted or SignalType.Failed when m.Request is not null && _requests.TryRemove(m.Request, out var pending): pending.TrySetResult(m); break;
+            case SignalType.Accepted or SignalType.Failed or SignalType.Resolved when m.Request is not null && _requests.TryRemove(m.Request, out var pending): pending.TrySetResult(m); break;
             case SignalType.Incoming when _acceptsConnections: _ = Task.Run(() => AcceptAsync(m)); break;
             case SignalType.Wake: WakeRequested?.Invoke(m); break;
+            case SignalType.CodeTaken: CodeTaken?.Invoke(); break;
         }
     }
 
@@ -216,8 +224,17 @@ public sealed class SignalingClient : IAsyncDisposable
     {
         _state = state;
         _watchers = watchers.Distinct().Take(500).ToArray();
-        return TrySendAsync(new SignalMessage(SignalType.State) { State = state, Watchers = _watchers });
+        return SendStateAsync();
     }
+
+    /// <summary>Publie la première moitié du code affiché, ou null quand il n'y en a plus.</summary>
+    public Task PublishCodeAsync(string? key)
+    {
+        _code = key;
+        return SendStateAsync();
+    }
+
+    private Task SendStateAsync() => TrySendAsync(new SignalMessage(SignalType.State) { State = _state, Watchers = _watchers, Code = _code });
 
     /// <summary>Demande à une machine allumée du même réseau local d'émettre le paquet de réveil.</summary>
     public Task<bool> RequestWakeAsync(string relayDevice, string[] macs)
@@ -231,26 +248,46 @@ public sealed class SignalingClient : IAsyncDisposable
 
     // ---------------------------------------------------------------- connexions
 
-    public async Task<ITransport> ConnectAsync(string targetId, CancellationToken ct)
+    /// <summary>Après une coupure, le lien avec le serveur revient souvent dans les secondes qui suivent : autant l'attendre.</summary>
+    private async Task WaitConnectedAsync(CancellationToken ct)
     {
-        // Après une coupure, le lien avec le serveur revient souvent dans les secondes qui suivent : autant l'attendre.
         for (var i = 0; i < 80 && !IsConnected; i++) await Task.Delay(100, ct);
         if (!IsConnected) throw new SignalingException(LastError ?? "Non connecté au serveur.");
+    }
+
+    private async Task<SignalMessage> AskAsync(SignalMessage question, string silence, CancellationToken ct)
+    {
+        var pending = new TaskCompletionSource<SignalMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _requests[question.Request!] = pending;
+        try
+        {
+            if (!await TrySendAsync(question)) throw new SignalingException("Non connecté au serveur.");
+            SignalMessage answer;
+            try { answer = await pending.Task.WaitAsync(TimeSpan.FromSeconds(12), ct); }
+            catch (TimeoutException) { throw new SignalingException(silence); }
+            return answer.Type == SignalType.Failed ? throw new SignalingException(answer.Error ?? "Connexion refusée.") : answer;
+        }
+        finally { _requests.TryRemove(question.Request!, out _); }
+    }
+
+    /// <summary>Identifiant de l'ordinateur qui affiche ce code. Seule la première moitié du code part vers le serveur.</summary>
+    public async Task<string> ResolveCodeAsync(string code, CancellationToken ct)
+    {
+        await WaitConnectedAsync(ct);
+        if (!_serverKnowsCodes) throw new SignalingException("Ce serveur ne sait pas encore se servir des codes : mettez-le à jour, ou saisissez l'identifiant à 12 chiffres.");
+        var answer = await AskAsync(new SignalMessage(SignalType.Resolve) { Request = Guid.NewGuid().ToString("N"), Code = AccessCode.LookupKey(code) }, "Le serveur ne répond pas.", ct);
+        return DeviceId.Parse(answer.Id) ?? throw new SignalingException("Réponse du serveur invalide.");
+    }
+
+    public async Task<ITransport> ConnectAsync(string targetId, CancellationToken ct)
+    {
+        await WaitConnectedAsync(ct);
         var udp = HolePuncher.CreateSocket();
         var keepUdp = false;
-        var request = Guid.NewGuid().ToString("N");
         try
         {
             var candidates = DirectConnectionsEnabled ? await HolePuncher.GatherCandidatesAsync(udp, _stun, ct) : [];
-            var pending = new TaskCompletionSource<SignalMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _requests[request] = pending;
-            if (!await TrySendAsync(new SignalMessage(SignalType.Connect) { Request = request, Id = targetId, Candidates = [.. candidates] }))
-                throw new SignalingException("Non connecté au serveur.");
-
-            SignalMessage answer;
-            try { answer = await pending.Task.WaitAsync(TimeSpan.FromSeconds(12), ct); }
-            catch (TimeoutException) { throw new SignalingException("L'ordinateur distant ne répond pas."); }
-            if (answer.Type == SignalType.Failed) throw new SignalingException(answer.Error ?? "Connexion refusée.");
+            var answer = await AskAsync(new SignalMessage(SignalType.Connect) { Request = Guid.NewGuid().ToString("N"), Id = targetId, Candidates = [.. candidates] }, "L'ordinateur distant ne répond pas.", ct);
 
             if (candidates.Count > 0 && answer.Candidates is { Length: > 0 } && TryConnectionId(answer, out var connection)
                 && await HolePuncher.PunchAsync(udp, connection, answer.Candidates, controlling: true, PunchTimeout, ct) is { } peer)
@@ -262,7 +299,6 @@ public sealed class SignalingClient : IAsyncDisposable
         }
         finally
         {
-            _requests.TryRemove(request, out _);
             if (!keepUdp) udp.Dispose();
         }
     }

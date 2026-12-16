@@ -21,7 +21,7 @@
                         <TextBlock x:Name="OverlayText" Style="{StaticResource Note}"/>
                         <a:Handshake x:Name="Busy" Height="36" Margin="0,24,0,6"/>
                         <StackPanel x:Name="PasswordForm" Margin="0,16,0,0">
-                            <PasswordBox x:Name="Password" FontSize="17" KeyDown="OnPasswordKey" AutomationProperties.Name="Code temporaire ou mot de passe permanent"/>
+                            <PasswordBox x:Name="Password" FontSize="17" KeyDown="OnPasswordKey" AutomationProperties.Name="Code ou mot de passe permanent"/>
                             <Button x:Name="PasswordOk" Style="{StaticResource Go}" Content="se connecter" Click="OnPassword" Margin="0,12,0,0" Padding="14,10"/>
                         </StackPanel>
                         <Button x:Name="AskApproval" Content="demander l'accord à la personne devant l'écran" a:Deco.Icon="person" Click="OnAskApproval" Margin="0,8,0,0" Padding="14,10"/>
@@ -56,6 +56,7 @@
                     <Button x:Name="FullScreen" Style="{StaticResource Tool}" Content="plein écran" a:Deco.Icon="expand" Click="OnFullScreen" ToolTip="Ctrl+Alt+Entrée"/>
                 </StackPanel>
                 <WrapPanel x:Name="Tools" IsEnabled="False">
+                    <Button x:Name="UnlockTool" Style="{StaticResource Primary}" Content="déverrouiller" a:Deco.Icon="lock" Click="OnUnlock" Focusable="False" Padding="12,7" Margin="4,0,10,0" Visibility="Collapsed" ToolTip="Saisit votre mot de passe Windows sur l'écran de connexion distant"/>
                     <Button x:Name="QualityTool" Style="{StaticResource Tool}" Content="qualité" a:Deco.Icon="bars" Click="OnQuality"/>
                     <Button x:Name="SasTool" Style="{StaticResource Tool}" Content="Ctrl+Alt+Suppr" a:Deco.Icon="keyboard" Click="OnSecureAttention"/>
                     <ToggleButton x:Name="SystemKeys" Style="{StaticResource ToolToggle}" Content="touches Windows" a:Deco.Icon="windows" IsChecked="True" Checked="OnSystemKeys" Unchecked="OnSystemKeys" ToolTip="Envoie la touche Windows et Alt+Tab à l'ordinateur distant"/>

@@ -4,7 +4,7 @@
             <a:PageHeader Text="Ordinateurs" Icon="computers" Margin="0,0,0,24"/>
             <TextBlock x:Name="Notice" Margin="0,0,0,20" MaxWidth="760" HorizontalAlignment="Left" LineHeight="20" Visibility="Collapsed"/>
             <HeaderedContentControl x:Name="Empty" Style="{StaticResource Section}" Header="aucun ordinateur enregistré" a:Deco.Icon="computers">
-                <TextBlock MaxWidth="560" HorizontalAlignment="Left" LineHeight="20" Text="Connectez-vous une première fois depuis l'accueil avec l'identifiant de l'autre ordinateur. Il apparaîtra ensuite ici avec son état, prêt à être rouvert en un clic."/>
+                <TextBlock MaxWidth="560" HorizontalAlignment="Left" LineHeight="20" Text="Connectez-vous une première fois depuis l'accueil avec le code ou l'identifiant de l'autre ordinateur. Il apparaîtra ensuite ici avec son état, prêt à être rouvert en un clic."/>
             </HeaderedContentControl>
             <ItemsControl x:Name="Items">
                 <ItemsControl.ItemTemplate><DataTemplate>
@@ -18,11 +18,12 @@
                             <StackPanel Grid.Column="1" Margin="0,0,20,0">
                                 <a:TightText Text="{Binding Name}" Size="27" Tracking="-0.02" Fit="True" HorizontalAlignment="Left"/>
                                 <TextBlock Text="{Binding Id}" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"/>
-                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button Style="{StaticResource Link}" Content="déverrouiller" a:Deco.Icon="lock" Tag="{Binding Computer}" Click="OnUnlock" Visibility="{Binding UnlockVisibility}" IsEnabled="{Binding CanUnlock}" Margin="0,0,18,0" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding UnlockTip}"/>
                                     <Button Style="{StaticResource Link}" Content="réveiller" a:Deco.Icon="bolt" Tag="{Binding Computer}" Click="OnWake" IsEnabled="{Binding CanWake}" Margin="0,0,18,0" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding WakeTip}"/>
                                     <Button Style="{StaticResource Link}" Content="renommer" a:Deco.Icon="pencil" Tag="{Binding Computer}" Click="OnRename" Margin="0,0,18,0"/>
                                     <Button Style="{StaticResource Link}" Content="retirer" a:Deco.Icon="cross" Tag="{Binding Computer}" Click="OnRemove"/>
-                                </StackPanel>
+                                </WrapPanel>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Margin="0,5,20,0">
                                 <StackPanel Orientation="Horizontal">

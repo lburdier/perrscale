@@ -18,7 +18,7 @@ public enum MessageType : ushort
 
     Clipboard = 40,
 
-    PowerRequest = 50, PowerResult,
+    PowerRequest = 50, PowerResult, Unlock, UnlockFailed,
 
     FileRequest = 60, FileResponse, FileChunk, FileAck,
 
@@ -66,7 +66,8 @@ public sealed record AuthMfaRequired(HostProof? HostProof, bool PreviousCodeReje
 public sealed record AuthMfa(string Code);
 public sealed record AuthWaiting(string Reason);
 
-public sealed record HostInfo(string Name, string OperatingSystem, string Version, bool ServiceMode, string[] MacAddresses, string[] Broadcasts);
+/// <param name="OneTime">Cet identifiant n'accepte que des codes : inutile de le garder dans la liste des ordinateurs.</param>
+public sealed record HostInfo(string Name, string OperatingSystem, string Version, bool ServiceMode, string[] MacAddresses, string[] Broadcasts, bool OneTime = false);
 
 public sealed record AuthResult(
     bool Ok,
@@ -111,7 +112,8 @@ public sealed record ScreenInfo(MonitorInfo[] Monitors, int Current)
 }
 
 public enum DesktopStatus { Normal, Locked, SecureUnavailable, Switching }
-public sealed record DesktopState(DesktopStatus Status, string? Message = null);
+/// <param name="CanUnlock">Vrai sur l'écran de connexion Windows lui-même (pas sur une demande UAC), quand l'hôte sait y saisir un mot de passe.</param>
+public sealed record DesktopState(DesktopStatus Status, string? Message = null, bool CanUnlock = false);
 
 public enum QualityMode { Auto, Sharp, Fast }
 
@@ -121,6 +123,11 @@ public sealed record ViewSettings(int? MonitorId, QualityMode Quality, int MaxFp
 public enum PowerAction { Lock, SecureAttention, Sleep, Restart, Shutdown, SignOut }
 public sealed record PowerRequest(PowerAction Action);
 public sealed record PowerResult(PowerAction Action, bool Ok, string? Error = null);
+
+/// <param name="Secret">Mot de passe ou code PIN Windows, que l'hôte saisit sur l'écran de connexion. Jamais conservé ni journalisé par l'hôte.</param>
+public sealed record UnlockRequest(string Secret);
+/// <summary>La réussite, elle, se voit au retour du bureau (<see cref="DesktopStatus.Normal"/>).</summary>
+public sealed record UnlockFailed(string Error);
 
 // ---------------------------------------------------------------- fichiers
 

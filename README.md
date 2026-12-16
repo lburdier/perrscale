@@ -10,9 +10,9 @@ Il faut un serveur joignable par tous vos PC. Il les met en relation et sert de 
 
 1. Déployez le serveur : [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md). Pour un essai sur un réseau local, lancez simplement `dist\serveur\win-x64\PerrScale.Server.exe`.
 2. Copiez `dist\PerrScale.exe` sur chaque PC et ouvrez-le. Dans **réglages**, indiquez l'adresse du serveur et sa clé d'accès, ou importez-les depuis un fichier `perrscale.json`.
-3. Sur le PC qui contrôle, saisissez l'identifiant à 12 chiffres de l'autre, puis son code temporaire.
+3. Sur le PC qui contrôle, saisissez le code affiché sur l'autre (`ABCD-2345`). Rien d'autre n'est demandé. Un code ne sert qu'une fois.
 
-Pour accéder à un PC sans personne devant : **accès et sécurité**, activez l'accès non assisté et définissez un mot de passe permanent. La double authentification est vivement conseillée.
+Pour accéder à un PC sans personne devant : **accès et sécurité**, activez l'accès non assisté et définissez un mot de passe permanent. Vous vous connecterez alors avec l'identifiant à 12 chiffres du PC, ou depuis la liste **ordinateurs**. La double authentification est vivement conseillée.
 
 ## Ce que fait PerrScale
 
@@ -37,13 +37,14 @@ Certaines choses sont interdites par Windows à un programme ordinaire. Elles ex
 | Écran éteint, veille automatique empêchée | oui | oui |
 | Fenêtres d'un programme lancé en administrateur | vues, mais pas commandées | oui |
 | Demandes d'autorisation (UAC) | non | oui |
-| Session **verrouillée** : voir l'écran et saisir le mot de passe Windows | non | oui |
+| Session **verrouillée** : voir l'écran et la déverrouiller | non | oui |
 | Session **fermée** : s'identifier à l'écran de connexion | non | oui |
+| Connexion par **code** | oui | oui, si PerrScale est ouvert et la session déverrouillée |
 | Ctrl+Alt+Suppr | non | oui |
 | Accès après un redémarrage, avant toute ouverture de session | non | oui |
 | PC **en veille** ou éteint | réveil par le réseau | réveil par le réseau |
 
-PerrScale ne contourne jamais le mot de passe Windows : sur l'écran de connexion, vous le tapez vous-même.
+**Déverrouiller un PC.** Le bouton **déverrouiller** apparaît dans la barre de contrôle, et dans la liste des ordinateurs si ce PC vous compte parmi ses appareils de confiance. Saisissez votre mot de passe ou code PIN Windows : PerrScale réveille l'écran et le tape pour vous. Vous pouvez le mémoriser pour déverrouiller ensuite en un clic. PerrScale ne contourne jamais Windows, qui vérifie toujours le mot de passe.
 
 **PC en veille.** Aucun logiciel ne tourne sur un PC endormi. Deux solutions : empêcher la mise en veille (accès et sécurité > présence), ou activer le Wake-on-LAN dans le BIOS et la carte réseau. Dans ce second cas, quand vous êtes ailleurs, un autre de vos PC doit envoyer le signal à votre place : il doit être allumé, sur le même réseau que le PC endormi, et vous compter parmi ses appareils de confiance.
 

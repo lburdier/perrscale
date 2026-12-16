@@ -20,6 +20,16 @@ public partial class DialogWindow : Window
     public static bool Confirm(Window owner, string title, string message, string action) =>
         new DialogWindow(owner, title, message, action).ShowDialog() == true;
 
+    /// <summary>Saisie masquée, avec une case « mémoriser » décochée d'office.</summary>
+    public static (string Secret, bool Keep)? AskSecret(Window owner, string title, string message, string action, string keep)
+    {
+        var w = new DialogWindow(owner, title, message, action);
+        w.SecretForm.Visibility = Visibility.Visible;
+        w.Keep.Content = new System.Windows.Controls.TextBlock { Text = keep };
+        w.Loaded += (_, _) => w.Secret.Focus();
+        return w.ShowDialog() == true && w.Secret.Password.Length > 0 ? (w.Secret.Password, w.Keep.IsChecked == true) : null;
+    }
+
     public static string? Ask(Window owner, string title, string message, string action, string initial = "")
     {
         var w = new DialogWindow(owner, title, message, action);

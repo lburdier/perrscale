@@ -9,11 +9,18 @@ Le contenu des sessions est chiffré d'un PC à l'autre (ECDH P-256, AES-256-GCM
 ## Comment un appareil est admis
 
 1. **Identité.** Chaque PC possède une clé ECDSA. Son identifiant à 12 chiffres en dérive, et la clé d'un PC connu est mémorisée : un serveur malveillant ne peut pas se faire passer pour lui.
-2. **Secret.** Code temporaire affiché à l'écran, ou mot de passe permanent défini par le propriétaire. Le protocole SRP-6a prouve que vous le connaissez sans jamais le transmettre, même à un faux PC.
+2. **Secret.** Code affiché à l'écran, ou mot de passe permanent défini par le propriétaire. Le protocole SRP-6a prouve que vous le connaissez sans jamais le transmettre, même à un faux PC.
 3. **Double authentification** (facultative) : code à 6 chiffres. Un code déjà utilisé est refusé.
 4. **Droits.** Voir, contrôler, presse-papiers, lire et écrire des fichiers, alimentation : chaque message reçu est vérifié chez l'hôte. Ce qui n'est pas prévu est refusé.
 
 Après cinq erreurs, l'attente augmente à chaque essai. Un plafond global s'ajoute.
+
+## Le code de connexion
+
+- Il compte 8 caractères. Les 4 premiers sont envoyés au serveur, qui s'en sert pour retrouver le PC. Les 4 derniers ne quittent jamais les deux ordinateurs.
+- Il change dès qu'il a servi, et après cinq erreurs, quel que soit l'appareil qui les commet. Il n'expire pas avec le temps : **nouveau code** le remplace.
+- Le serveur limite chaque appareil à dix recherches de code par minute. Celui qui administre le serveur connaît la moitié du code : il lui resterait environ 900 000 possibilités, avec cinq essais par code. Pour écarter ce risque, activez la confirmation à l'écran (accès et sécurité > présence).
+- Quand le service est installé, un code n'ouvre qu'un accès du niveau de l'utilisateur, jamais du système.
 
 ## Garder la main
 
@@ -25,6 +32,12 @@ Après cinq erreurs, l'attente augmente à chaque essai. Un plafond global s'ajo
 ## Service Windows
 
 Il tourne avec les droits du système, ce qui est nécessaire pour l'écran de connexion. Il ne s'installe qu'avec l'accord d'un administrateur. Les fichiers et les scripts de rendu passent par le compte de l'utilisateur connecté, pas par celui du système. Toute personne qui obtient un accès par le service contrôle l'ordinateur entier : activez la double authentification.
+
+## Déverrouillage à distance
+
+- Le mot de passe Windows passe par la session chiffrée, et le service le tape sur l'écran de connexion. Le PC distant ne le conserve pas. Son journal note la demande, jamais le mot de passe.
+- Il n'est tapé que si l'écran de connexion est affiché, avec un seul essai, pour ne pas bloquer le compte.
+- Le mémoriser est un choix, décoché d'office. Il est alors chiffré (DPAPI) sur le PC qui contrôle, seulement après une réussite, et oublié au premier échec. Un programme lancé sous votre compte Windows pourrait le lire : ne le mémorisez que sur un PC sûr.
 
 ## Mode rendu
 

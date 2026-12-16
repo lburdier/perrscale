@@ -11,7 +11,8 @@ public enum SignalType
     Challenge, Register, Registered, Rejected,
     State, Watch, Presence,
     Connect, Incoming, Accept, Refuse, Accepted, Failed,
-    Wake, Ping, Pong
+    Wake, Ping, Pong,
+    Resolve, Resolved, CodeTaken
 }
 
 /// <summary>Message JSON échangé avec le serveur de signalisation. Seuls les champs utiles au type sont renseignés.</summary>
@@ -25,11 +26,15 @@ public sealed record SignalMessage(SignalType Type)
     public bool? AcceptsConnections { get; init; }
     public int? StunPort { get; init; }
     public string[]? StunServers { get; init; }
+    /// <summary>Annoncé par les serveurs qui savent retrouver un ordinateur par son code (1.0.4 et suivants).</summary>
+    public bool? Codes { get; init; }
 
     // Présence
     public PresenceState? State { get; init; }
     public string[]? Watchers { get; init; }
     public string[]? Ids { get; init; }
+    /// <summary>Première moitié du code de connexion affiché par l'hôte. Absent : aucun code en cours.</summary>
+    public string? Code { get; init; }
 
     // Mise en relation
     public string? Id { get; init; }

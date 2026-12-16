@@ -69,7 +69,7 @@
 
         <HeaderedContentControl Style="{StaticResource Section}" Header="présence" a:Deco.Icon="eye">
             <StackPanel>
-                <CheckBox x:Name="Confirm" Checked="OnToggle" Unchecked="OnToggle" Content="Demander une confirmation à l'écran, même avec le bon code temporaire"/>
+                <CheckBox x:Name="Confirm" Checked="OnToggle" Unchecked="OnToggle" Content="Demander une confirmation à l'écran, même avec le bon code"/>
                 <CheckBox x:Name="Awake" Checked="OnToggle" Unchecked="OnToggle" Content="Empêcher la mise en veille automatique pour rester joignable"/>
                 <TextBlock Style="{StaticResource Note}" Margin="48,0,0,0" FontSize="12.5" Text="Un ordinateur en veille n'a plus de réseau : il ne peut être joint qu'après un réveil (Wake-on-LAN). L'écran peut toujours s'éteindre."/>
             </StackPanel>

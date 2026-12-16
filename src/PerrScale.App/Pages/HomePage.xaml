@@ -17,11 +17,7 @@
             </DockPanel>
             <a:TightText x:Name="IdText" Scramble="True" Size="150" Fit="True" Margin="0,4,0,24"/>
 
-            <HeaderedContentControl Style="{StaticResource Section}" Header="réseau" a:Deco.Icon="health">
-                <a:NetworkMap x:Name="Network"/>
-            </HeaderedContentControl>
-
-            <HeaderedContentControl x:Name="CodeSection" Style="{StaticResource Section}" Header="code temporaire" a:Deco.Icon="key">
+            <HeaderedContentControl x:Name="CodeSection" Style="{StaticResource Section}" Header="code de connexion" a:Deco.Icon="key">
                 <StackPanel>
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -30,9 +26,19 @@
                         </StackPanel>
                         <a:TightText x:Name="CodeText" Scramble="True" Size="46" Tracking="0" Fit="True" HorizontalAlignment="Left"/>
                     </DockPanel>
-                    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Donnez-le uniquement à la personne qui doit se connecter maintenant."/>
+                    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Saisi seul sur un autre ordinateur, il suffit pour se connecter à celui-ci. Il ne sert qu'une fois : ne le donnez qu'à la personne qui doit se connecter maintenant."/>
                 </StackPanel>
             </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Section}" Header="contrôler un ordinateur" a:Deco.Icon="cursor">
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="ConnectButton" DockPanel.Dock="Right" Style="{StaticResource Go}" Content="se connecter" Click="OnConnect" Margin="10,0,0,0"/>
+                        <TextBox x:Name="Target" FontSize="19" KeyDown="OnTargetKey" ToolTip="Par exemple ABCD-2345, ou 123 456 789 012" AutomationProperties.Name="Code ou identifiant de l'ordinateur à contrôler"/>
+                    </DockPanel>
+                    <TextBlock x:Name="TargetNote" Style="{StaticResource Note}" Margin="0,8,0,0"/>
+                </StackPanel>
+            </HeaderedContentControl>
+
             <HeaderedContentControl x:Name="HostNote" Style="{StaticResource Section}" Header="connexions entrantes" a:Deco.Icon="incoming">
                 <DockPanel>
                     <Button x:Name="HostNoteAction" DockPanel.Dock="Right" Click="OnHostNoteAction" VerticalAlignment="Top" Margin="32,0,0,0"/>
@@ -40,14 +46,8 @@
                 </DockPanel>
             </HeaderedContentControl>
 
-            <HeaderedContentControl Style="{StaticResource Section}" Header="contrôler un ordinateur" a:Deco.Icon="cursor">
-                <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Go}" Content="se connecter" Click="OnConnect" Margin="10,0,0,0"/>
-                        <TextBox x:Name="Target" FontSize="19" KeyDown="OnTargetKey" ToolTip="Les 12 chiffres affichés sur l'autre ordinateur" AutomationProperties.Name="Identifiant de l'ordinateur à contrôler"/>
-                    </DockPanel>
-                    <TextBlock x:Name="TargetNote" Style="{StaticResource Note}" Margin="0,8,0,0" Text="Saisissez les 12 chiffres affichés sur l'autre ordinateur."/>
-                </StackPanel>
+            <HeaderedContentControl Style="{StaticResource Section}" Header="réseau" a:Deco.Icon="health">
+                <a:NetworkMap x:Name="Network"/>
             </HeaderedContentControl>
 
             <HeaderedContentControl Style="{StaticResource Section}" Header="connectés à cet ordinateur" a:Deco.Icon="person">

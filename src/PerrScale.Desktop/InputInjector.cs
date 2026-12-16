@@ -32,8 +32,17 @@ public sealed unsafe class InputInjector : IDisposable
     public void Key(KeyMessage k) => Post(() => Inject(k));
     public void ReleaseAll() => Post(Release);
 
-    public void TypeText(string text) => Post(() =>
+    /// <summary>Touche désignée par son code virtuel, sans dépendre de la disposition du clavier ; <paramref name="guard"/> est vérifié juste avant.</summary>
+    public void Press(Func<bool> guard, params ushort[] keys) => Post(() =>
     {
+        if (!guard()) return;
+        foreach (var k in keys) SendKey(0, k, 0);
+        foreach (var k in keys.Reverse()) SendKey(0, k, Native.KEY_UP);
+    });
+
+    public void TypeText(string text, Func<bool>? guard = null) => Post(() =>
+    {
+        if (guard?.Invoke() == false) return;
         foreach (var c in text.Replace("\r\n", "\n"))
         {
             if (c == '\n') { SendKey(0x1C, 0x0D, 0); SendKey(0x1C, 0x0D, Native.KEY_UP); continue; }

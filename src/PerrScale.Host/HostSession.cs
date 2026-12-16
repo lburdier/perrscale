@@ -10,7 +10,7 @@ namespace PerrScale.Host;
 /// <summary>Comment l'accès a été obtenu ; détermine la révocation et le droit d'enregistrer l'appareil.</summary>
 public enum AccessLevel
 {
-    /// <summary>Code temporaire ou accord donné à l'écran.</summary>
+    /// <summary>Code de connexion ou accord donné à l'écran.</summary>
     Attended,
     /// <summary>Mot de passe permanent défini par le propriétaire.</summary>
     Owner,
@@ -65,7 +65,7 @@ internal sealed class HostSession(HostEngine engine, int id, ITransport transpor
                 $"{Describe(_grant.Level)} ; {(transport.Kind == TransportKind.Direct ? "directe" : "relais")} ({transport.Description}) ; droits : {_grant.Permissions}");
             TouchTrusted();
             await SendAsync(MessageType.AuthResult, new AuthResult(true, HostProof: _grant.Proof, Ticket: ticket, Permissions: _grant.Permissions, Host: engine.DescribeHost(),
-                DeviceTrusted: engine.Config.Current.FindTrusted(PeerKey) is not null, CanEnroll: CanEnroll));
+                DeviceTrusted: engine.Access.FindTrusted(PeerKey) is not null, CanEnroll: CanEnroll));
             engine.NotifySessions();
 
             desktop = engine.Options.DesktopFactory(new SessionContext(id, PeerId, _grant.PeerName, SendFromDesktopAsync));
@@ -97,7 +97,7 @@ internal sealed class HostSession(HostEngine engine, int id, ITransport transpor
 
     private async Task<Grant?> AuthenticateAsync(CancellationToken ct)
     {
-        var config = engine.Config.Current;
+        var config = engine.Access;
         var trusted = config.UnattendedEnabled ? config.FindTrusted(PeerKey) : null;
         await SendAsync(MessageType.AuthOffer, new AuthOffer(trusted is not null, engine.AccessCode is not null || Unattended(config) is not null, engine.Options.Approval is not null));
 
@@ -106,7 +106,7 @@ internal sealed class HostSession(HostEngine engine, int id, ITransport transpor
             var request = await ExpectAsync<AuthRequest>(MessageType.AuthRequest, ct);
             var name = Clean(request.ClientName);
             var last = attempt == MaxAttempts;
-            config = engine.Config.Current;
+            config = engine.Access;
 
             switch (request.Method)
             {
@@ -131,11 +131,12 @@ internal sealed class HostSession(HostEngine engine, int id, ITransport transpor
                         engine.Limiter.Succeeded(PeerId);
                         if (ok.Level == AccessLevel.Owner && !await CheckMfaAsync(config, ok.Proof, ct)) return null;
                         if (ok.Level == AccessLevel.Attended && config.ConfirmAttended && !await ApproveAsync(ApprovalKind.Connection, name, ct)) break;
+                        if (ok.Level == AccessLevel.Attended) engine.RegenerateAccessCode(); // un code ne sert qu'une fois ; les reconnexions passent par un ticket
                         return new Grant(ok.Level, PermissionsFor(ok.Level, config), name, null, ok.Proof);
                     }
                     engine.Limiter.Failed(PeerId);
                     engine.Audit.Write("Mot de passe incorrect", PeerId, name);
-                    if (last && engine.AccessCode is not null) engine.RegenerateAccessCode(); // un code trop essayé est abandonné
+                    engine.CodeFailed(); // un code trop essayé est abandonné
                     await RefuseAsync("Code ou mot de passe incorrect.", !last);
                     continue;
 
@@ -159,12 +160,12 @@ internal sealed class HostSession(HostEngine engine, int id, ITransport transpor
     private SessionPermissions PermissionsFor(AccessLevel level, HostConfig config) =>
         level == AccessLevel.Trusted ? config.FindTrusted(PeerKey)?.Permissions ?? SessionPermissions.None : config.DefaultPermissions;
 
-    /// <summary>Le contrôleur saisit un seul secret ; l'hôte accepte indifféremment le code temporaire ou le mot de passe permanent.</summary>
+    /// <summary>Le contrôleur saisit un seul secret ; l'hôte accepte indifféremment le code de connexion ou le mot de passe permanent.</summary>
     private async Task<(AccessLevel Level, HostProof Proof)?> CheckPasswordAsync(HostConfig config, CancellationToken ct)
     {
         var binding = _mux!.Secure.ChannelBinding;
         var exchanges = new List<(AccessLevel Level, PasswordHostExchange Exchange)>();
-        // Le code temporaire est déjà aléatoire : peu d'itérations suffisent.
+        // Le code de connexion est déjà aléatoire : peu d'itérations suffisent.
         if (engine.AccessCode is { } code) exchanges.Add((AccessLevel.Attended, new PasswordHostExchange(PasswordVerifier.Create(code, 10_000), binding)));
         if (Unattended(config) is { } verifier) exchanges.Add((AccessLevel.Owner, new PasswordHostExchange(verifier, binding)));
 
@@ -257,6 +258,7 @@ internal sealed class HostSession(HostEngine engine, int id, ITransport transpor
     {
         if (m.Type == MessageType.PowerRequest) engine.Audit.Write("Action d'alimentation", PeerId, Info!.PeerName, Json.Read<PowerRequest>(m.Body).Action.ToString());
         if (m.Type == MessageType.RenderLaunch && Json.Read<RenderLaunch>(m.Body) is var launch) engine.Audit.Write("Script de rendu lancé", PeerId, Info!.PeerName, $"{RenderScripts.FileName(launch.Step)} dans {launch.Folder}");
+        if (m.Type == MessageType.Unlock) engine.Audit.Write("Déverrouillage demandé", PeerId, Info!.PeerName);
         if (m.Type != MessageType.FileRequest) return;
         var r = Json.Read<FileRequest>(m.Body);
         var label = r.Op switch
@@ -270,14 +272,14 @@ internal sealed class HostSession(HostEngine engine, int id, ITransport transpor
     private ValueTask SendFromDesktopAsync(Lane lane, MessageType type, ReadOnlyMemory<byte> body) =>
         Info is { } info && PermissionGate.AllowsOutgoing(type, info.Permissions) ? _mux!.SendAsync(lane, type, body, _closing.Token) : ValueTask.CompletedTask;
 
-    private bool CanEnroll => engine.Config.Current is { UnattendedEnabled: true } c && c.FindTrusted(PeerKey) is null
+    private bool CanEnroll => engine.Access is { UnattendedEnabled: true } c && c.FindTrusted(PeerKey) is null
         && (_grant!.Level == AccessLevel.Owner && c.AllowEnrollment || engine.Options.Approval is not null);
 
     private async Task EnrollAsync(CancellationToken ct)
     {
         try
         {
-            var config = engine.Config.Current;
+            var config = engine.Access;
             string? error = null;
             if (!config.UnattendedEnabled) error = "L'accès non assisté n'est pas activé sur cet ordinateur.";
             else if (config.FindTrusted(PeerKey) is null)
@@ -298,7 +300,7 @@ internal sealed class HostSession(HostEngine engine, int id, ITransport transpor
 
     private void TouchTrusted()
     {
-        if (engine.Config.Current.FindTrusted(PeerKey) is null) return;
+        if (engine.Access.FindTrusted(PeerKey) is null) return;
         engine.Config.Update(c => c.FindTrusted(PeerKey) is { } d ? c.WithTrusted(d with { LastSeen = DateTimeOffset.Now }) : c);
     }
 

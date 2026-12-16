@@ -44,7 +44,8 @@ public sealed class DesktopSession : IDesktopSession
     private InputInjector? _input;
     private ClipboardSync? _clipboard;
     private volatile bool _stop, _viewChanged;
-    private DesktopStatus? _reported;
+    private (DesktopStatus Status, bool CanUnlock)? _reported;
+    private int _unlocking;
     private uint _frameId;
 
     public DesktopSession(SendMessage send, DesktopSessionOptions? options = null)
@@ -84,6 +85,7 @@ public sealed class DesktopSession : IDesktopSession
             case MessageType.ReleaseKeys: _input?.ReleaseAll(); break;
             case MessageType.TypeText when body.Length <= 64 * 1024: _input?.TypeText(Encoding.UTF8.GetString(body.Span)); break;
             case MessageType.Clipboard: _clipboard?.Set(ClipboardContent.Read(body.Span)); break;
+            case MessageType.Unlock: _ = UnlockAsync(Json.Read<UnlockRequest>(body.Span).Secret); break;
             case MessageType.PowerRequest: await PowerAsync(Json.Read<PowerRequest>(body.Span).Action); break;
             case MessageType.HealthRequest: _ = Task.Run(ReportHealthAsync); break;
             case MessageType.RenderLaunch:
@@ -114,6 +116,43 @@ public sealed class DesktopSession : IDesktopSession
         await _send(Lane.Control, MessageType.PowerResult, Json.Write(new PowerResult(action, error is null, error)));
     }
 
+    // ---------------------------------------------------------------- déverrouillage
+
+    /// <summary>Seul le service accède à l'écran de connexion : en mode portable, rien n'est jamais saisi.</summary>
+    private bool OnLogonScreen()
+    {
+        using var desktop = InputDesktop.Open();
+        return desktop is { IsSecure: true } && WindowsLock.IsActive();
+    }
+
+    private async Task UnlockAsync(string secret)
+    {
+        if (_input is not { } input || Interlocked.Exchange(ref _unlocking, 1) != 0) return; // un essai à la fois
+        try
+        {
+            input.ReleaseAll();
+            if (await UnlockSequence.RunAsync(new LogonScreen(this, input), secret) is { } error)
+                await _send(Lane.Control, MessageType.UnlockFailed, Json.Write(new UnlockFailed(error)));
+        }
+        catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException) { }
+        finally { Volatile.Write(ref _unlocking, 0); }
+    }
+
+    private sealed class LogonScreen(DesktopSession session, InputInjector input) : IUnlockTarget
+    {
+        private const ushort Back = 0x08, Enter = 0x0D, Control = 0x11, Space = 0x20, A = 0x41;
+        public bool Locked => session.OnLogonScreen();
+        public void Wake()
+        {
+            if (session._options.SecureAttention is { } attention && WindowsLock.NeedsSecureAttention()) attention();
+            else input.Press(session.OnLogonScreen, Space);
+        }
+        public void Clear() { input.Press(session.OnLogonScreen, Control, A); input.Press(session.OnLogonScreen, Back); }
+        public void Type(string secret) => input.TypeText(secret, session.OnLogonScreen);
+        public void Submit() => input.Press(session.OnLogonScreen, Enter);
+        public Task Pause(int milliseconds) => Task.Delay(milliseconds);
+    }
+
     private bool Post(Lane lane, MessageType type, ReadOnlyMemory<byte> body)
     {
         try { _send(lane, type, body).AsTask().GetAwaiter().GetResult(); return true; }
@@ -122,9 +161,10 @@ public sealed class DesktopSession : IDesktopSession
 
     private void Report(DesktopStatus status, string? message = null)
     {
-        if (_reported == status) return;
-        _reported = status;
-        Post(Lane.Control, MessageType.DesktopState, Json.Write(new DesktopState(status, message)));
+        var canUnlock = status == DesktopStatus.Locked && WindowsLock.IsActive();
+        if (_reported == (status, canUnlock)) return;
+        _reported = (status, canUnlock);
+        Post(Lane.Control, MessageType.DesktopState, Json.Write(new DesktopState(status, message, canUnlock)));
     }
 
     // ---------------------------------------------------------------- capture
@@ -187,6 +227,7 @@ public sealed class DesktopSession : IDesktopSession
                 nextCheck = now + 250;
                 using var current = InputDesktop.Open();
                 if (current is null || current.Name != desktopName) return;
+                if (current.IsSecure) Report(DesktopStatus.Locked); // demande UAC ou écran de connexion : même bureau, pas les mêmes possibilités
                 if (!Monitors.Enumerate().SequenceEqual(monitors)) return;
             }
             SendCursor(cursor, view);

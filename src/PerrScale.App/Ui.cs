@@ -4,6 +4,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using PerrScale.Core.Security;
 using PerrScale.Core.Signaling;
 
@@ -30,6 +31,25 @@ internal static class Ui
         PresenceState.Offline => ("hors ligne", "Off"),
         _ => ("état inconnu", "Off")
     };
+
+    public static string Icon(PresenceState? state) => state switch
+    {
+        PresenceState.Online => "screen-on", PresenceState.Locked => "screen-locked", PresenceState.Sleeping => "screen-sleep", _ => "screen-off"
+    };
+
+    /// <summary>Confirme une action sur le bouton lui-même : coche et libellé pendant un instant, puis retour à l'état d'origine.</summary>
+    public static async void Done(object sender, string text)
+    {
+        var button = (Button)sender;
+        if (Deco.GetIcon(button) == "check") return;
+        var (content, icon, width) = (button.Content, Deco.GetIcon(button), button.MinWidth);
+        button.MinWidth = button.ActualWidth; // les voisins ne bougent pas
+        button.Content = text;
+        Deco.SetIcon(button, "check");
+        await Task.Delay(1400);
+        (button.Content, button.MinWidth) = (content, width);
+        Deco.SetIcon(button, icon);
+    }
 
     public static string Ago(DateTimeOffset? time)
     {
@@ -129,8 +149,27 @@ public sealed class TightText : FrameworkElement
     public bool Fit { get => (bool)GetValue(FitProperty); set => SetValue(FitProperty, value); }
     public Brush Foreground { get => (Brush)GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
 
+    /// <summary>À l'affichage et à chaque changement, les caractères défilent avant de se fixer de gauche à droite. Réservé aux textes sur une ligne.</summary>
+    public bool Scramble { get; set; }
+    private static readonly DependencyProperty SettledProperty = DependencyProperty.Register("Settled", typeof(double), typeof(TightText), new FrameworkPropertyMetadata(1d, FrameworkPropertyMetadataOptions.AffectsRender));
+    private string _settledText = "";
+
     private List<string> _lines = [];
     private double _size;
+
+    private char Shown(char c, int index, int length)
+    {
+        var settled = (double)GetValue(SettledProperty);
+        if (settled >= 1 || index < settled * length || char.IsWhiteSpace(c) || c == '-') return c;
+        return char.IsDigit(c) ? (char)('0' + Random.Shared.Next(10)) : (char)('A' + Random.Shared.Next(26));
+    }
+
+    private void Settle()
+    {
+        if (!Scramble || _settledText == Text || Text.Length == 0) return;
+        _settledText = Text;
+        if (Animated.Enabled) BeginAnimation(SettledProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.75)) { FillBehavior = FillBehavior.Stop });
+    }
 
     private static ushort Glyph(char c) => Face.CharacterToGlyphMap.TryGetValue(char.IsWhiteSpace(c) ? ' ' : c, out var g) ? g : Face.CharacterToGlyphMap['?'];
     private double Width1(string s) => s.Sum(c => Face.AdvanceWidths[Glyph(c)] + Tracking); // pour une taille de 1
@@ -138,6 +177,7 @@ public sealed class TightText : FrameworkElement
     protected override Size MeasureOverride(Size available)
     {
         if (string.IsNullOrEmpty(Text)) { _lines = []; return default; }
+        Settle();
         _size = Size;
         if (Fit)
         {
@@ -158,11 +198,12 @@ public sealed class TightText : FrameworkElement
     {
         for (var i = 0; i < _lines.Count; i++)
         {
-            var glyphs = _lines[i].Select(Glyph).ToArray();
+            var line = _lines[i];
+            var glyphs = line.Select((c, n) => Glyph(Shown(c, n, line.Length))).ToArray();
             if (glyphs.Length == 0) continue;
             var origin = new Point(-0.04 * _size, (Ascent + i * Leading) * _size); // aligne l'encre, et non la chasse, sur la marge
             dc.DrawGlyphRun(Foreground, new GlyphRun(Face, 0, false, _size, (float)VisualTreeHelper.GetDpi(this).PixelsPerDip, glyphs, origin,
-                glyphs.Select(g => (Face.AdvanceWidths[g] + Tracking) * _size).ToArray(), null, null, null, null, null, null));
+                line.Select(c => (Face.AdvanceWidths[Glyph(c)] + Tracking) * _size).ToArray(), null, null, null, null, null, null));
         }
     }
 

@@ -1,5 +1,5 @@
 <Window x:Class="PerrScale.App.Windows.ViewerWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App"
-        Style="{StaticResource Shell}" Icon="/PerrScale;component/Assets/perrscale.ico" Width="1240" Height="780" MinWidth="720" MinHeight="460" WindowStartupLocation="CenterScreen" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
+        Style="{StaticResource Shell}" Icon="/PerrScale;component/Assets/perrscale.ico" Width="1340" Height="780" MinWidth="720" MinHeight="460" WindowStartupLocation="CenterScreen" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
 
@@ -19,18 +19,18 @@
                     <StackPanel Margin="28,22,28,24">
                         <a:TightText x:Name="OverlayTitle" Size="36" Tracking="-0.03" Margin="0,0,0,12"/>
                         <TextBlock x:Name="OverlayText" Style="{StaticResource Note}"/>
-                        <ProgressBar x:Name="Busy" IsIndeterminate="True" Margin="0,18,0,0"/>
+                        <a:Handshake x:Name="Busy" Height="36" Margin="0,24,0,6"/>
                         <StackPanel x:Name="PasswordForm" Margin="0,16,0,0">
                             <PasswordBox x:Name="Password" FontSize="17" KeyDown="OnPasswordKey" AutomationProperties.Name="Code temporaire ou mot de passe permanent"/>
                             <Button x:Name="PasswordOk" Style="{StaticResource Go}" Content="se connecter" Click="OnPassword" Margin="0,12,0,0" Padding="14,10"/>
                         </StackPanel>
-                        <Button x:Name="AskApproval" Content="demander l'accord à la personne devant l'écran" Click="OnAskApproval" Margin="0,8,0,0" Padding="14,10"/>
+                        <Button x:Name="AskApproval" Content="demander l'accord à la personne devant l'écran" a:Deco.Icon="person" Click="OnAskApproval" Margin="0,8,0,0" Padding="14,10"/>
                         <StackPanel x:Name="MfaForm" Margin="0,16,0,0">
                             <TextBox x:Name="Mfa" FontSize="26" MaxLength="7" HorizontalContentAlignment="Center" KeyDown="OnMfaKey" AutomationProperties.Name="Code à 6 chiffres"/>
                             <Button Style="{StaticResource Primary}" Content="vérifier" Click="OnMfa" Margin="0,12,0,0" Padding="14,10"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                            <Button x:Name="Retry" Content="réessayer maintenant" Click="OnRetry" Margin="0,0,10,0"/>
+                            <Button x:Name="Retry" Content="réessayer maintenant" a:Deco.Icon="refresh" Click="OnRetry" Margin="0,0,10,0"/>
                             <Button x:Name="CloseButton" Content="fermer" Click="OnClose"/>
                         </StackPanel>
                     </StackPanel>
@@ -43,7 +43,7 @@
             <!-- Écrans de l'ordinateur distant ; absent s'il n'en a qu'un. -->
             <Border x:Name="ScreenBar" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Visibility="Collapsed">
                 <DockPanel>
-                    <Button x:Name="EndSession" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="✕" FontSize="15" Padding="18,8" Click="OnClose" Visibility="Collapsed" ToolTip="Terminer la session" AutomationProperties.Name="Terminer la session"/>
+                    <Button x:Name="EndSession" DockPanel.Dock="Right" Style="{StaticResource Tool}" a:Deco.Icon="cross" Padding="18,8,9,8" Click="OnClose" Visibility="Collapsed" ToolTip="Terminer la session" AutomationProperties.Name="Terminer la session"/>
                     <WrapPanel x:Name="ScreenTabs"/>
                 </DockPanel>
             </Border>
@@ -53,17 +53,17 @@
                         <TextBlock x:Name="Stats" FontSize="13" TextWrapping="NoWrap" Width="214"/>
                         <a:LatencyMeter x:Name="Meter" Height="2" Margin="0,5,0,0"/>
                     </StackPanel>
-                    <Button x:Name="FullScreen" Style="{StaticResource Tool}" Content="plein écran" Click="OnFullScreen" ToolTip="Ctrl+Alt+Entrée"/>
+                    <Button x:Name="FullScreen" Style="{StaticResource Tool}" Content="plein écran" a:Deco.Icon="expand" Click="OnFullScreen" ToolTip="Ctrl+Alt+Entrée"/>
                 </StackPanel>
                 <WrapPanel x:Name="Tools" IsEnabled="False">
-                    <Button x:Name="QualityTool" Style="{StaticResource Tool}" Content="qualité" Click="OnQuality"/>
-                    <Button x:Name="SasTool" Style="{StaticResource Tool}" Content="Ctrl+Alt+Suppr" Click="OnSecureAttention"/>
-                    <ToggleButton x:Name="SystemKeys" Style="{StaticResource ToolToggle}" Content="touches Windows" IsChecked="True" Checked="OnSystemKeys" Unchecked="OnSystemKeys" ToolTip="Envoie la touche Windows et Alt+Tab à l'ordinateur distant"/>
-                    <Button x:Name="FilesTool" Style="{StaticResource Tool}" Content="fichiers" Click="OnFiles"/>
-                    <Button x:Name="RenderTool" Style="{StaticResource Tool}" Content="rendu" Click="OnRender" ToolTip="Envoie un projet à cet ordinateur pour qu'il en fasse le rendu"/>
-                    <Button x:Name="TypeTool" Style="{StaticResource Tool}" Content="frapper le texte copié" Click="OnTypeClipboard" ToolTip="Tape le texte du presse-papiers touche par touche : utile là où coller est impossible, comme l'écran de connexion"/>
-                    <Button x:Name="PowerTool" Style="{StaticResource Tool}" Content="alimentation" Click="OnPower"/>
-                    <Button x:Name="TrustTool" Style="{StaticResource Tool}" Content="faire confiance" Click="OnTrust" Visibility="Collapsed" ToolTip="Enregistre cet appareil sur l'ordinateur distant pour ne plus saisir de mot de passe"/>
+                    <Button x:Name="QualityTool" Style="{StaticResource Tool}" Content="qualité" a:Deco.Icon="bars" Click="OnQuality"/>
+                    <Button x:Name="SasTool" Style="{StaticResource Tool}" Content="Ctrl+Alt+Suppr" a:Deco.Icon="keyboard" Click="OnSecureAttention"/>
+                    <ToggleButton x:Name="SystemKeys" Style="{StaticResource ToolToggle}" Content="touches Windows" a:Deco.Icon="windows" IsChecked="True" Checked="OnSystemKeys" Unchecked="OnSystemKeys" ToolTip="Envoie la touche Windows et Alt+Tab à l'ordinateur distant"/>
+                    <Button x:Name="FilesTool" Style="{StaticResource Tool}" Content="fichiers" a:Deco.Icon="folder" Click="OnFiles"/>
+                    <Button x:Name="RenderTool" Style="{StaticResource Tool}" Content="rendu" a:Deco.Icon="renders" Click="OnRender" ToolTip="Envoie un projet à cet ordinateur pour qu'il en fasse le rendu"/>
+                    <Button x:Name="TypeTool" Style="{StaticResource Tool}" Content="frapper le texte copié" a:Deco.Icon="type" Click="OnTypeClipboard" ToolTip="Tape le texte du presse-papiers touche par touche : utile là où coller est impossible, comme l'écran de connexion"/>
+                    <Button x:Name="PowerTool" Style="{StaticResource Tool}" Content="alimentation" a:Deco.Icon="power" Click="OnPower"/>
+                    <Button x:Name="TrustTool" Style="{StaticResource Tool}" Content="faire confiance" a:Deco.Icon="shield" Click="OnTrust" Visibility="Collapsed" ToolTip="Enregistre cet appareil sur l'ordinateur distant pour ne plus saisir de mot de passe"/>
                 </WrapPanel>
             </DockPanel>
             </StackPanel>

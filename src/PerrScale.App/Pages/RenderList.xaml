@@ -10,10 +10,10 @@
                             <a:TightText Text="{Binding Name}" Size="27" Tracking="-0.02" Fit="True" HorizontalAlignment="Left"/>
                             <TextBlock Text="{Binding Where}" Style="{StaticResource Note}" Margin="0,6,0,0"/>
                             <WrapPanel Margin="0,12,0,0">
-                                <Button Style="{StaticResource Primary}" Content="lancer le rendu" Click="OnLaunch" Visibility="{Binding LaunchVisibility}" Margin="0,0,16,6"/>
-                                <Button Style="{StaticResource Link}" Content="reprendre le rendu" Click="OnRetry" Visibility="{Binding RetryVisibility}" Margin="0,0,16,6"/>
-                                <Button Style="{StaticResource Link}" Content="reprendre le dépôt" Click="OnDeposit" Visibility="{Binding DepositVisibility}" Margin="0,0,16,6"/>
-                                <Button Style="{StaticResource Link}" Content="récupérer directement" Click="OnFetch" Visibility="{Binding FetchVisibility}" Margin="0,0,16,6" ToolTip="Télécharge le résultat par la connexion chiffrée, sans passer par SwissTransfer"/>
+                                <Button Style="{StaticResource Primary}" Content="lancer le rendu" a:Deco.Icon="play" Click="OnLaunch" Visibility="{Binding LaunchVisibility}" Margin="0,0,16,6"/>
+                                <Button Style="{StaticResource Link}" Content="reprendre le rendu" a:Deco.Icon="refresh" Click="OnRetry" Visibility="{Binding RetryVisibility}" Margin="0,0,16,6"/>
+                                <Button Style="{StaticResource Link}" Content="reprendre le dépôt" a:Deco.Icon="cloud" Click="OnDeposit" Visibility="{Binding DepositVisibility}" Margin="0,0,16,6"/>
+                                <Button Style="{StaticResource Link}" Content="récupérer directement" a:Deco.Icon="download" Click="OnFetch" Visibility="{Binding FetchVisibility}" Margin="0,0,16,6" ToolTip="Télécharge le résultat par la connexion chiffrée, sans passer par SwissTransfer"/>
                                 <Button Style="{StaticResource Link}" Content="annuler" Click="OnCancel" Visibility="{Binding CancelVisibility}" Margin="0,0,16,6"/>
                                 <Button Style="{StaticResource Link}" Content="retirer de la liste" Click="OnRemove" Visibility="{Binding RemoveVisibility}" Margin="0,0,16,6"/>
                             </WrapPanel>
@@ -26,7 +26,7 @@
                             <TextBlock Text="{Binding Detail}" Style="{StaticResource Note}" FontSize="13" Margin="0,7,0,0"/>
                             <ProgressBar Value="{Binding Percent, Mode=OneWay}" Visibility="{Binding BarVisibility}" Margin="0,10,0,0"/>
                             <DockPanel Visibility="{Binding LinkVisibility}" Margin="0,12,0,0">
-                                <Button DockPanel.Dock="Right" Content="copier le lien" Click="OnCopy" IsEnabled="{Binding CanCopyLink}" ToolTip="{Binding CopyTip}" ToolTipService.ShowOnDisabled="True" Margin="14,0,0,0"/>
+                                <Button DockPanel.Dock="Right" Content="copier le lien" a:Deco.Icon="copy" Click="OnCopy" IsEnabled="{Binding CanCopyLink}" ToolTip="{Binding CopyTip}" ToolTipService.ShowOnDisabled="True" Margin="14,0,0,0"/>
                                 <TextBlock Text="{Binding LinkText}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding LinkText}"/>
                             </DockPanel>
                         </StackPanel>

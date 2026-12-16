@@ -4,7 +4,7 @@
         <StackPanel Margin="24,14,24,24">
             <a:TightText x:Name="Heading" Text="Rendu" Size="62" Margin="0,0,0,20"/>
 
-            <HeaderedContentControl Style="{StaticResource Section}" Header="projet">
+            <HeaderedContentControl Style="{StaticResource Section}" Header="projet" a:Deco.Icon="folder">
                 <StackPanel>
                     <ComboBox x:Name="Origin" SelectionChanged="OnChoice" AutomationProperties.Name="Origine du projet">
                         <ComboBoxItem Content="Un projet de cet ordinateur" IsSelected="True"/>
@@ -12,8 +12,8 @@
                     </ComboBox>
                     <DockPanel x:Name="SourceRow" Margin="0,10,0,0">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Content="dossier" Click="OnPickFolder" Margin="10,0,0,0"/>
-                            <Button Content="fichier" Click="OnPickFile" Margin="10,0,0,0"/>
+                            <Button Content="dossier" a:Deco.Icon="folder" Click="OnPickFolder" Margin="10,0,0,0"/>
+                            <Button Content="fichier" a:Deco.Icon="journal" Click="OnPickFile" Margin="10,0,0,0"/>
                         </StackPanel>
                         <TextBox x:Name="Source" LostFocus="OnSourceChanged" AutomationProperties.Name="Dossier ou fichier du projet"/>
                     </DockPanel>
@@ -26,7 +26,7 @@
                 </StackPanel>
             </HeaderedContentControl>
 
-            <HeaderedContentControl Style="{StaticResource Section}" Header="rendu">
+            <HeaderedContentControl Style="{StaticResource Section}" Header="rendu" a:Deco.Icon="renders">
                 <StackPanel>
                     <ComboBox x:Name="Tool" SelectionChanged="OnChoice" AutomationProperties.Name="Programme de rendu">
                         <ComboBoxItem Content="Blender" IsSelected="True"/>
@@ -64,8 +64,8 @@
                         <TextBlock Style="{StaticResource Note}" FontSize="12.5" Margin="0,14,0,0" Text="Logiciel portable à joindre (facultatif, conservé sur le PC distant pour les rendus suivants)"/>
                         <DockPanel Margin="0,3,0,0">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                <Button Content="dossier" Click="OnPickPortable" Margin="10,0,0,0"/>
-                                <Button Content="zip" Click="OnPickPortableZip" Margin="10,0,0,0"/>
+                                <Button Content="dossier" a:Deco.Icon="folder" Click="OnPickPortable" Margin="10,0,0,0"/>
+                                <Button Content="zip" a:Deco.Icon="folder" Click="OnPickPortableZip" Margin="10,0,0,0"/>
                             </StackPanel>
                             <TextBox x:Name="Portable" AutomationProperties.Name="Logiciel portable à joindre"/>
                         </DockPanel>
@@ -73,7 +73,7 @@
                 </StackPanel>
             </HeaderedContentControl>
 
-            <HeaderedContentControl Style="{StaticResource Section}" Header="transport et résultat">
+            <HeaderedContentControl Style="{StaticResource Section}" Header="transport et résultat" a:Deco.Icon="cloud">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>

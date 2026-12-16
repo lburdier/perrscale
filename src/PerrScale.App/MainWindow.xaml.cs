@@ -60,7 +60,7 @@ public partial class MainWindow : Window
             "settings" => new SettingsPage(_core),
             _ => (UserControl)new HomePage(_core, Navigate)
         };
-        if (!SystemParameters.ClientAreaAnimation) return; // réglage Windows « effets d'animation »
+        if (!Animated.Enabled) return;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var duration = TimeSpan.FromSeconds(0.35);
         var shift = new TranslateTransform();
@@ -79,7 +79,8 @@ public partial class MainWindow : Window
             _ => ("connexion au serveur…", "Warn")
         };
         ServerText.Text = text;
-        ServerDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
+        ServerDot.SetResourceReference(Beacon.FillProperty, brush);
+        ServerDot.Live = _core.Signaling is { IsConnected: true };
         var computers = _core.Settings.Computers.Length;
         AutomationProperties.SetHelpText(NavComputers, computers == 0 ? "" : $"({computers})");
         var renders = _core.Renders.Items.Count(i => !i.Job.Status.Finished);

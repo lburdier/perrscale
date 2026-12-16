@@ -6,25 +6,26 @@
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition Width="0.8*"/><ColumnDefinition/><ColumnDefinition Width="1.4*"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
             <TextBlock Text="perrscale" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <RadioButton Grid.Row="1" GroupName="nav" Style="{StaticResource Nav}" Content="accueil" Tag="home" Checked="OnNavigate" IsChecked="True"/>
-            <RadioButton x:Name="NavComputers" Grid.Column="1" GroupName="nav" Style="{StaticResource Nav}" Content="ordinateurs" Tag="computers" Checked="OnNavigate"/>
-            <RadioButton Grid.Row="1" Grid.Column="1" GroupName="nav" Style="{StaticResource Nav}" Content="surveillance" Tag="health" Checked="OnNavigate"/>
-            <RadioButton x:Name="NavRenders" Grid.Column="2" GroupName="nav" Style="{StaticResource Nav}" Content="rendus" Tag="renders" Checked="OnNavigate"/>
-            <RadioButton Grid.Row="1" Grid.Column="2" GroupName="nav" Style="{StaticResource Nav}" Content="journal" Tag="journal" Checked="OnNavigate"/>
-            <RadioButton Grid.Column="3" GroupName="nav" Style="{StaticResource Nav}" Content="accès et sécurité" Tag="access" Checked="OnNavigate"/>
-            <RadioButton Grid.Row="1" Grid.Column="3" GroupName="nav" Style="{StaticResource Nav}" Content="réglages" Tag="settings" Checked="OnNavigate"/>
+            <RadioButton Grid.Row="1" GroupName="nav" Style="{StaticResource Nav}" Content="accueil" a:Deco.Icon="home" Tag="home" Checked="OnNavigate" IsChecked="True"/>
+            <RadioButton x:Name="NavComputers" Grid.Column="1" GroupName="nav" Style="{StaticResource Nav}" Content="ordinateurs" a:Deco.Icon="computers" Tag="computers" Checked="OnNavigate"/>
+            <RadioButton Grid.Row="1" Grid.Column="1" GroupName="nav" Style="{StaticResource Nav}" Content="surveillance" a:Deco.Icon="health" Tag="health" Checked="OnNavigate"/>
+            <RadioButton x:Name="NavRenders" Grid.Column="2" GroupName="nav" Style="{StaticResource Nav}" Content="rendus" a:Deco.Icon="renders" Tag="renders" Checked="OnNavigate"/>
+            <RadioButton Grid.Row="1" Grid.Column="2" GroupName="nav" Style="{StaticResource Nav}" Content="journal" a:Deco.Icon="journal" Tag="journal" Checked="OnNavigate"/>
+            <RadioButton Grid.Column="3" GroupName="nav" Style="{StaticResource Nav}" Content="accès et sécurité" a:Deco.Icon="lock" Tag="access" Checked="OnNavigate"/>
+            <RadioButton Grid.Row="1" Grid.Column="3" GroupName="nav" Style="{StaticResource Nav}" Content="réglages" a:Deco.Icon="settings" Tag="settings" Checked="OnNavigate"/>
             <DockPanel Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Rectangle x:Name="ServerDot" DockPanel.Dock="Right" Width="7" Height="7" Margin="9,2,0,0"/>
+                <a:Beacon x:Name="ServerDot" DockPanel.Dock="Right" Width="7" Height="7" Margin="11,2,9,0"/>
                 <TextBlock x:Name="ServerText" FontSize="15" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             </DockPanel>
             <TextBlock x:Name="SessionsText" Grid.Row="1" Grid.Column="4" FontSize="15" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </Grid>
-        <Border x:Name="UpdateBar" DockPanel.Dock="Top" Margin="24,0" Padding="0,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Visibility="Collapsed">
+        <Border x:Name="UpdateBar" a:Deco.Hover="True" Background="Transparent" DockPanel.Dock="Top" Margin="24,0" Padding="0,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Visibility="Collapsed">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="24,0,0,0" VerticalAlignment="Top">
                     <Button Style="{StaticResource Link}" Content="plus tard" Click="OnUpdateLater" VerticalAlignment="Center" Margin="0,0,20,0"/>
                     <Button x:Name="UpdateNow" Style="{StaticResource Go}" Content="installer et redémarrer" Click="OnUpdate"/>
                 </StackPanel>
+                <a:Icon Kind="download" Intro="True" Margin="0,0,14,0" VerticalAlignment="Center"/>
                 <TextBlock x:Name="UpdateText" VerticalAlignment="Center" LineHeight="20"/>
             </DockPanel>
         </Border>

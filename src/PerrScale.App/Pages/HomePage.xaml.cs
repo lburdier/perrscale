@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using PerrScale.Core.Identity;
+using PerrScale.Core.Signaling;
 using PerrScale.Core.Transport;
 
 namespace PerrScale.App.Pages;
@@ -25,6 +26,10 @@ public partial class HomePage : UserControl, IDisposable
     {
         SetupCard.Visibility = Show(_core.Signaling is null);
         IdText.Text = DeviceId.Format(_core.DisplayedId);
+
+        var server = ServerEndpoint.Normalize(_core.Settings.ServerUrl)?.Host ?? "aucun serveur";
+        Network.Show(_core.Settings.DeviceName, server, _core.Signaling is { IsConnected: true },
+            [.. _core.Settings.Computers.Select(c => (c.Name, State: _core.PresenceOf(c.Id))).OrderBy(c => c.State is PresenceState.Online or PresenceState.Locked ? 0 : 1).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)]);
 
         var code = _core.HostsConnections ? _core.Host.AccessCode : null;
         CodeSection.Visibility = Show(code is not null);
@@ -52,8 +57,8 @@ public partial class HomePage : UserControl, IDisposable
     }
 
     private void OnOpenSettings(object sender, RoutedEventArgs e) => _navigate("settings");
-    private void OnCopyId(object sender, RoutedEventArgs e) => Ui.Copy(_core.DisplayedId);
-    private void OnCopyCode(object sender, RoutedEventArgs e) { if (_core.Host.AccessCode is { } c) Ui.Copy(c, secret: true); }
+    private void OnCopyId(object sender, RoutedEventArgs e) { Ui.Copy(_core.DisplayedId); Ui.Done(sender, "copié"); }
+    private void OnCopyCode(object sender, RoutedEventArgs e) { if (_core.Host.AccessCode is { } c) { Ui.Copy(c, secret: true); Ui.Done(sender, "copié"); } }
     private void OnNewCode(object sender, RoutedEventArgs e) => _core.Host.RegenerateAccessCode();
 
     private void OnHostNoteAction(object sender, RoutedEventArgs e)

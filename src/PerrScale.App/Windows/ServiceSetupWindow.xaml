@@ -4,7 +4,7 @@
         <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="RemoveButton" Style="{StaticResource Danger}" Content="désinstaller" Click="OnUninstall" Margin="16,0,10,0"/>
+                    <Button x:Name="RemoveButton" Style="{StaticResource Danger}" Content="désinstaller" a:Deco.Icon="cross" Click="OnUninstall" Margin="16,0,10,0"/>
                     <Button x:Name="InstallButton" Style="{StaticResource Primary}" Click="OnInstall" MinWidth="170"/>
                 </StackPanel>
                 <TextBlock x:Name="Status" VerticalAlignment="Center"/>
@@ -14,7 +14,7 @@
             <StackPanel Margin="24,20">
                 <a:TightText Text="Service PerrScale" Size="60" Margin="0,0,0,16"/>
                 <TextBlock LineHeight="20" MaxWidth="700" HorizontalAlignment="Left" Margin="0,0,0,24" Text="Une fois installé, le service garde cet ordinateur joignable quand la session est verrouillée ou fermée, et après un redémarrage. La connexion à Windows se fait toujours avec votre mot de passe ou code Windows, saisi à distance sur l'écran habituel : PerrScale ne l'enregistre pas et ne le contourne pas."/>
-                <HeaderedContentControl Style="{StaticResource Section}" Header="serveur">
+                <HeaderedContentControl Style="{StaticResource Section}" Header="serveur" a:Deco.Icon="server">
                     <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>

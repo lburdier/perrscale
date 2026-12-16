@@ -355,21 +355,22 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         ScreenTabs.Children.Clear();
         if (screen.Monitors.Length < 2) return;
 
-        Add(Monitors.AllMonitors, "AllScreensIcon", null, "Tous les écrans");
+        Add(Monitors.AllMonitors, "screens", null, "Tous les écrans");
         var titles = screen.Titles();
         for (var i = 0; i < titles.Length; i++)
         {
             var m = screen.Monitors[i];
-            Add(m.Id, "ScreenIcon", titles[i], $"{titles[i]}, {m.Width} × {m.Height}{(m.Primary ? ", écran principal" : "")}");
+            Add(m.Id, "screen", titles[i], $"{titles[i]}, {m.Width} × {m.Height}{(m.Primary ? ", écran principal" : "")}");
         }
 
         void Add(int id, string icon, string? title, string description)
         {
             var tab = new RadioButton
             {
-                Style = (Style)FindResource("ScreenTab"), Tag = FindResource(icon), ToolTip = description, IsChecked = id == screen.Current,
+                Style = (Style)FindResource("ScreenTab"), ToolTip = description, IsChecked = id == screen.Current,
                 Content = title is null ? null : new TextBlock { Text = title, Margin = new Thickness(10, 0, 0, 0), MaxWidth = 200, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis }
             };
+            Deco.SetIcon(tab, icon);
             AutomationProperties.SetName(tab, description);
             tab.Checked += (_, _) => _ = _session.SetViewAsync(_session.View with { MonitorId = id });
             ScreenTabs.Children.Add(tab);

@@ -1,8 +1,8 @@
 <UserControl x:Class="PerrScale.App.Pages.SettingsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,14,24,24">
-            <a:TightText Text="Réglages" Size="76" Margin="0,0,0,24"/>
-            <HeaderedContentControl Style="{StaticResource Section}" Header="serveur">
+            <a:PageHeader Text="Réglages" Icon="settings" Margin="0,0,0,24"/>
+            <HeaderedContentControl Style="{StaticResource Section}" Header="serveur" a:Deco.Icon="server">
                 <StackPanel>
                     <TextBlock LineHeight="20" Margin="0,0,0,14" Text="Il met vos ordinateurs en relation et relaie les données quand une connexion directe est impossible. Il ne peut pas lire le contenu des sessions."/>
                     <Grid>
@@ -16,14 +16,14 @@
                     </Grid>
                     <TextBlock x:Name="ServerNote" Style="{StaticResource Note}" FontSize="12.5" Margin="0,7,0,0"/>
                     <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                        <Button Style="{StaticResource Link}" Content="importer depuis un fichier" Click="OnImportServer" VerticalAlignment="Center"/>
+                        <Button Style="{StaticResource Link}" Content="importer depuis un fichier" a:Deco.Icon="download" Click="OnImportServer" VerticalAlignment="Center"/>
                         <TextBlock x:Name="ImportNote" Style="{StaticResource Note}" FontSize="12.5" Margin="14,0,0,0" VerticalAlignment="Center" Text="Fichier perrscale.json : il contient l'adresse et la clé."/>
                     </StackPanel>
                     <CheckBox x:Name="Direct" Checked="OnToggle" Unchecked="OnToggle" Margin="0,12,0,0" Content="Chercher une connexion directe entre les ordinateurs avant d'utiliser le relais"/>
                 </StackPanel>
             </HeaderedContentControl>
 
-            <HeaderedContentControl Style="{StaticResource Section}" Header="cet ordinateur">
+            <HeaderedContentControl Style="{StaticResource Section}" Header="cet ordinateur" a:Deco.Icon="screen">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -38,7 +38,7 @@
                 </StackPanel>
             </HeaderedContentControl>
 
-            <HeaderedContentControl Style="{StaticResource Section}" Header="SwissTransfer (mode rendu)">
+            <HeaderedContentControl Style="{StaticResource Section}" Header="SwissTransfer (mode rendu)" a:Deco.Icon="cloud">
                 <StackPanel>
                     <TextBlock LineHeight="20" Margin="0,0,0,12" Text="Pour déposer seul les projets et les résultats, PerrScale a besoin d'un jeton de votre compte Infomaniak (gratuit). Créez-le sur leur site, puis collez-le ici. Sans jeton, le mode rendu utilise la connexion directe."/>
                     <DockPanel>
@@ -46,11 +46,11 @@
                         <PasswordBox x:Name="SwissToken" AutomationProperties.Name="Jeton Infomaniak"/>
                     </DockPanel>
                     <TextBlock x:Name="TokenNote" Style="{StaticResource Note}" FontSize="12.5" Margin="0,7,0,0" Text="Le jeton est chiffré sur cet ordinateur. Pendant un rendu, il passe par la session chiffrée et reste en mémoire sur le PC distant, jamais sur son disque."/>
-                    <Button Style="{StaticResource Link}" Content="créer un jeton sur le site d'Infomaniak" Click="OnTokenPage" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                    <Button Style="{StaticResource Link}" Content="créer un jeton sur le site d'Infomaniak" a:Deco.Icon="external" Click="OnTokenPage" HorizontalAlignment="Left" Margin="0,10,0,0"/>
                 </StackPanel>
             </HeaderedContentControl>
 
-            <HeaderedContentControl Style="{StaticResource Section}" Header="service Windows (facultatif)">
+            <HeaderedContentControl Style="{StaticResource Section}" Header="service Windows (facultatif)" a:Deco.Icon="chip">
                 <DockPanel>
                     <Button x:Name="ServiceButton" DockPanel.Dock="Right" Click="OnService" VerticalAlignment="Top" Margin="20,0,0,0"/>
                     <StackPanel>
@@ -59,9 +59,9 @@
                     </StackPanel>
                 </DockPanel>
             </HeaderedContentControl>
-            <HeaderedContentControl Style="{StaticResource Section}" Header="mises à jour">
+            <HeaderedContentControl Style="{StaticResource Section}" Header="mises à jour" a:Deco.Icon="download">
                 <DockPanel>
-                    <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="chercher maintenant" Click="OnCheckUpdate" VerticalAlignment="Top" Margin="20,0,0,0"/>
+                    <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="chercher maintenant" a:Deco.Icon="refresh" Click="OnCheckUpdate" VerticalAlignment="Top" Margin="20,0,0,0"/>
                     <StackPanel>
                         <TextBlock x:Name="UpdateText" LineHeight="20"/>
                         <CheckBox x:Name="CheckUpdates" Checked="OnToggle" Unchecked="OnToggle" Margin="0,12,0,5" Content="Me proposer les nouvelles versions publiées sur GitHub"/>
@@ -70,7 +70,7 @@
                     </StackPanel>
                 </DockPanel>
             </HeaderedContentControl>
-            <HeaderedContentControl Style="{StaticResource Section}" Header="à propos"><TextBlock x:Name="About" Style="{StaticResource Note}"/></HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Section}" Header="à propos" a:Deco.Icon="info"><TextBlock x:Name="About" Style="{StaticResource Note}"/></HeaderedContentControl>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

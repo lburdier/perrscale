@@ -44,6 +44,7 @@ public partial class HealthPage : UserControl, IDisposable
     {
         if (!_machines.TryGetValue(id, out var machine)) { _machines[id] = machine = new Machine(this); Machines.Children.Add(machine.Section); }
         machine.Section.Header = name;
+        Deco.SetIcon(machine.Section, Ui.Icon(presence));
         machine.Update(report, presence, local, Days);
     }
 

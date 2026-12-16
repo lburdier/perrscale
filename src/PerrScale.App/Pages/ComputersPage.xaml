@@ -1,24 +1,27 @@
 <UserControl x:Class="PerrScale.App.Pages.ComputersPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,14,24,24">
-            <a:TightText Text="Ordinateurs" Size="76" Margin="0,0,0,24"/>
+            <a:PageHeader Text="Ordinateurs" Icon="computers" Margin="0,0,0,24"/>
             <TextBlock x:Name="Notice" Margin="0,0,0,20" MaxWidth="760" HorizontalAlignment="Left" LineHeight="20" Visibility="Collapsed"/>
-            <HeaderedContentControl x:Name="Empty" Style="{StaticResource Section}" Header="aucun ordinateur enregistré">
+            <HeaderedContentControl x:Name="Empty" Style="{StaticResource Section}" Header="aucun ordinateur enregistré" a:Deco.Icon="computers">
                 <TextBlock MaxWidth="560" HorizontalAlignment="Left" LineHeight="20" Text="Connectez-vous une première fois depuis l'accueil avec l'identifiant de l'autre ordinateur. Il apparaîtra ensuite ici avec son état, prêt à être rouvert en un clic."/>
             </HeaderedContentControl>
             <ItemsControl x:Name="Items">
                 <ItemsControl.ItemTemplate><DataTemplate>
-                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,20,0,22">
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,20,0,22" a:Deco.Hover="True" Background="Transparent">
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="52"/><ColumnDefinition Width="1.2*"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Index}" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,6,0,0"/>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="76"/><ColumnDefinition Width="1.2*"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel HorizontalAlignment="Left">
+                                <a:Icon Kind="{Binding StateIcon}" Width="40" Height="40" Stroke="1.3" Foreground="{Binding StateBrush}"/>
+                                <TextBlock Text="{Binding Index}" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,8,0,0"/>
+                            </StackPanel>
                             <StackPanel Grid.Column="1" Margin="0,0,20,0">
                                 <a:TightText Text="{Binding Name}" Size="27" Tracking="-0.02" Fit="True" HorizontalAlignment="Left"/>
                                 <TextBlock Text="{Binding Id}" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                    <Button Style="{StaticResource Link}" Content="réveiller" Tag="{Binding Computer}" Click="OnWake" IsEnabled="{Binding CanWake}" Margin="0,0,18,0" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding WakeTip}"/>
-                                    <Button Style="{StaticResource Link}" Content="renommer" Tag="{Binding Computer}" Click="OnRename" Margin="0,0,18,0"/>
-                                    <Button Style="{StaticResource Link}" Content="retirer" Tag="{Binding Computer}" Click="OnRemove"/>
+                                    <Button Style="{StaticResource Link}" Content="réveiller" a:Deco.Icon="bolt" Tag="{Binding Computer}" Click="OnWake" IsEnabled="{Binding CanWake}" Margin="0,0,18,0" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding WakeTip}"/>
+                                    <Button Style="{StaticResource Link}" Content="renommer" a:Deco.Icon="pencil" Tag="{Binding Computer}" Click="OnRename" Margin="0,0,18,0"/>
+                                    <Button Style="{StaticResource Link}" Content="retirer" a:Deco.Icon="cross" Tag="{Binding Computer}" Click="OnRemove"/>
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Margin="0,5,20,0">

@@ -1,5 +1,5 @@
 <Window x:Class="PerrScale.App.Windows.FilesWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:p="clr-namespace:PerrScale.App.Pages"
-        Style="{StaticResource Shell}" Icon="/PerrScale;component/Assets/perrscale.ico" Width="1080" Height="680" MinWidth="820" MinHeight="460" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+        Style="{StaticResource Shell}" Icon="/PerrScale;component/Assets/perrscale.ico" Width="1280" Height="680" MinWidth="820" MinHeight="460" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <Grid Margin="24,18">
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>

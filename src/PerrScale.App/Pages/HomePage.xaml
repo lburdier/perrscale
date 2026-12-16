@@ -1,7 +1,7 @@
 <UserControl x:Class="PerrScale.App.Pages.HomePage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,14,24,24">
-            <HeaderedContentControl x:Name="SetupCard" Style="{StaticResource Section}" Header="première étape">
+            <HeaderedContentControl x:Name="SetupCard" Style="{StaticResource Section}" Header="première étape" a:Deco.Icon="server">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Go}" Content="configurer le serveur" Click="OnOpenSettings" VerticalAlignment="Top" Margin="32,0,0,0"/>
                     <StackPanel>
@@ -12,31 +12,35 @@
             </HeaderedContentControl>
 
             <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="copier l'identifiant" Click="OnCopyId"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="copier l'identifiant" a:Deco.Icon="copy" Click="OnCopyId"/>
                 <TextBlock Text="identifiant de cet ordinateur" Style="{StaticResource Note}" VerticalAlignment="Center"/>
             </DockPanel>
-            <a:TightText x:Name="IdText" Size="150" Fit="True" Margin="0,4,0,24"/>
+            <a:TightText x:Name="IdText" Scramble="True" Size="150" Fit="True" Margin="0,4,0,24"/>
 
-            <HeaderedContentControl x:Name="CodeSection" Style="{StaticResource Section}" Header="code temporaire">
+            <HeaderedContentControl Style="{StaticResource Section}" Header="réseau" a:Deco.Icon="health">
+                <a:NetworkMap x:Name="Network"/>
+            </HeaderedContentControl>
+
+            <HeaderedContentControl x:Name="CodeSection" Style="{StaticResource Section}" Header="code temporaire" a:Deco.Icon="key">
                 <StackPanel>
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Style="{StaticResource Link}" Content="nouveau code" Click="OnNewCode" VerticalAlignment="Center" Margin="0,0,20,0"/>
-                            <Button Content="copier le code" Click="OnCopyCode"/>
+                            <Button Style="{StaticResource Link}" Content="nouveau code" a:Deco.Icon="refresh" Click="OnNewCode" VerticalAlignment="Center" Margin="0,0,20,0"/>
+                            <Button Content="copier le code" a:Deco.Icon="copy" Click="OnCopyCode"/>
                         </StackPanel>
-                        <a:TightText x:Name="CodeText" Size="46" Tracking="0" Fit="True" HorizontalAlignment="Left"/>
+                        <a:TightText x:Name="CodeText" Scramble="True" Size="46" Tracking="0" Fit="True" HorizontalAlignment="Left"/>
                     </DockPanel>
                     <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Donnez-le uniquement à la personne qui doit se connecter maintenant."/>
                 </StackPanel>
             </HeaderedContentControl>
-            <HeaderedContentControl x:Name="HostNote" Style="{StaticResource Section}" Header="connexions entrantes">
+            <HeaderedContentControl x:Name="HostNote" Style="{StaticResource Section}" Header="connexions entrantes" a:Deco.Icon="incoming">
                 <DockPanel>
                     <Button x:Name="HostNoteAction" DockPanel.Dock="Right" Click="OnHostNoteAction" VerticalAlignment="Top" Margin="32,0,0,0"/>
                     <TextBlock x:Name="HostNoteText" LineHeight="20"/>
                 </DockPanel>
             </HeaderedContentControl>
 
-            <HeaderedContentControl Style="{StaticResource Section}" Header="contrôler un ordinateur">
+            <HeaderedContentControl Style="{StaticResource Section}" Header="contrôler un ordinateur" a:Deco.Icon="cursor">
                 <StackPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource Go}" Content="se connecter" Click="OnConnect" Margin="10,0,0,0"/>
@@ -46,7 +50,7 @@
                 </StackPanel>
             </HeaderedContentControl>
 
-            <HeaderedContentControl Style="{StaticResource Section}" Header="connectés à cet ordinateur">
+            <HeaderedContentControl Style="{StaticResource Section}" Header="connectés à cet ordinateur" a:Deco.Icon="person">
                 <StackPanel>
                     <TextBlock x:Name="NoSession" Style="{StaticResource Note}" Text="Personne n'est connecté à cet ordinateur en ce moment."/>
                     <ItemsControl x:Name="SessionItems">

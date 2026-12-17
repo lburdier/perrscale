@@ -184,7 +184,12 @@ public partial class ShieldWindow : Window
     /// <summary>Une touche maintenue répète son appui : elle confirmerait toute seule l'extinction.</summary>
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
-        e.Handled = e.IsRepeat && e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space;
+        var commands = e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space;
+        e.Handled = e.IsRepeat && commands && !Password.IsKeyboardFocusWithin;
+        // Après un clic sur un bouton, taper écrit quand même dans le champ. Tab et les flèches servent à passer d'un bouton à l'autre.
+        if (!commands && MainPanel.IsVisible && !Password.IsKeyboardFocusWithin
+            && e.Key is not (System.Windows.Input.Key.Tab or >= System.Windows.Input.Key.End and <= System.Windows.Input.Key.Down or >= System.Windows.Input.Key.LeftShift and <= System.Windows.Input.Key.RightAlt or System.Windows.Input.Key.System))
+            Password.Focus();
         base.OnPreviewKeyDown(e);
     }
 
@@ -198,7 +203,11 @@ public partial class ShieldWindow : Window
         Detail.Foreground = problem ? new SolidColorBrush(Color.FromRgb(0xFF, 0xB4, 0xAB)) : new SolidColorBrush(Color.FromArgb(0xE6, 255, 255, 255));
     }
 
-    public void SetBusy(bool busy) => Password.IsEnabled = SignInButton.IsEnabled = ShutdownButton.IsEnabled = LockButton.IsEnabled = !busy;
+    public void SetBusy(bool busy)
+    {
+        Password.IsEnabled = SignInButton.IsEnabled = ShutdownButton.IsEnabled = LockButton.IsEnabled = !busy;
+        if (!busy && MainPanel.IsVisible) Password.Focus(); // un champ désactivé perd le clavier
+    }
 
     protected override void OnClosing(CancelEventArgs e)
     {

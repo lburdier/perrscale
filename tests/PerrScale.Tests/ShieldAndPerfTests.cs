@@ -367,6 +367,69 @@ public class ShieldScreenTests(ITestOutputHelper output)
         Assert.Equal("Default", ScreenShield.InputDesktopName());
     }
 
+    [DllImport("user32")] private static extern short VkKeyScanExW(char c, nint layout);
+    [DllImport("user32")] private static extern uint MapVirtualKeyExW(uint code, uint type, nint layout);
+    [DllImport("user32")] private static extern nint GetKeyboardLayout(uint thread);
+    [DllImport("user32")] private static extern nint GetForegroundWindow();
+
+    /// <summary>Les touches telles que le contrôleur les envoie : codes matériels, Maj comprise.</summary>
+    private static void TypeRemotely(InputInjector input, string text, nint layout)
+    {
+        foreach (var c in text)
+        {
+            var key = VkKeyScanExW(c, layout);
+            var (vk, scan) = ((ushort)(key & 0xFF), (ushort)MapVirtualKeyExW((uint)(key & 0xFF), 0, layout));
+            var (shift, altGr) = ((key & 0x100) != 0, (key & 0x600) == 0x600);
+            if (shift) input.Key(new KeyMessage(0x2A, 0xA0, false, true));
+            if (altGr) input.Key(new KeyMessage(0x38, 0xA5, true, true));
+            input.Key(new KeyMessage(scan, vk, false, true));
+            input.Key(new KeyMessage(scan, vk, false, false));
+            if (altGr) input.Key(new KeyMessage(0x38, 0xA5, true, false));
+            if (shift) input.Key(new KeyMessage(0x2A, 0xA0, false, false));
+        }
+        input.Key(new KeyMessage(0x1C, 0x0D, false, true));
+        input.Key(new KeyMessage(0x1C, 0x0D, false, false));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // après un clic sur un autre écran : c'est la fenêtre de celui-ci qui a été activée
+    public void Le_mot_de_passe_se_tape_a_distance(bool clickElsewhere)
+    {
+        using var input = new InputInjector(); // créé avant le verrou, comme dans une session déjà ouverte
+        input.Key(new KeyMessage(0, 0xFF, false, false));
+        var shield = NewShield();
+        Assert.Null(shield.Raise(null));
+        try
+        {
+            Thread.Sleep(700);
+            if (clickElsewhere && Monitors.Enumerate().FirstOrDefault(m => !m.Primary) is { } other)
+            {
+                input.View = other;
+                input.Mouse(new MouseMessage(MouseKind.Button, MouseButtonId.Left, true, 32768, 32768, 0));
+                input.Mouse(new MouseMessage(MouseKind.Button, MouseButtonId.Left, false, 32768, 32768, 0));
+                Thread.Sleep(300);
+            }
+            var layout = nint.Zero;
+            OnShownDesktop(() =>
+            {
+                var front = GetForegroundWindow();
+                layout = GetKeyboardLayout(GetWindowThreadProcessId(front, out _));
+                output.WriteLine($"premier plan : {Describe(front)}, disposition {layout:X}");
+            });
+            input.Key(new KeyMessage(0x0F, 0x09, false, true)); // Tab : le clavier passe sur un bouton, mais taper revient au champ
+            input.Key(new KeyMessage(0x0F, 0x09, false, false));
+            TypeRemotely(input, "Faux @#9", layout);
+            Assert.True(SpinWait.SpinUntil(() => _typed.Count > 0, 5000), "rien n'a été saisi");
+            Thread.Sleep(500);
+            TypeRemotely(input, "Bon mot 2 passe!", layout);
+            Assert.True(_done.Wait(5000), "le verrou n'a pas été levé ; reçu : " + string.Join(" | ", _typed));
+        }
+        finally { shield.Lower(); }
+        Assert.Equal(["Faux @#9", "Bon mot 2 passe!"], _typed);
+        Assert.Equal(ShieldEnd.Password, _end);
+    }
+
     [Fact]
     public void S_il_est_tue_la_session_est_verrouillee_par_Windows()
     {

@@ -59,6 +59,7 @@ public sealed class DesktopSession : IDesktopSession
     private int _unlocking;
     private PerfMonitor? _perf;
     private ActivityMonitor? _activity;
+    private ScreenPowerMonitor? _screenPower;
     private uint _frameId;
 
     public DesktopSession(SendMessage send, DesktopSessionOptions? options = null)
@@ -119,6 +120,9 @@ public sealed class DesktopSession : IDesktopSession
                 break;
             case MessageType.ActivityRequest:
                 Interlocked.Exchange(ref _activity, new ActivityMonitor(r => { if (!Post(Lane.Bulk, MessageType.ActivityReport, Json.Write(r))) throw new IOException(); }))?.Dispose();
+                break;
+            case MessageType.ScreenPowerRequest:
+                Interlocked.Exchange(ref _screenPower, new ScreenPowerMonitor(r => { if (!Post(Lane.Bulk, MessageType.ScreenPowerReport, Json.Write(r))) throw new IOException(); }))?.Dispose();
                 break;
             case MessageType.RenderLaunch:
                 var launch = Json.Read<RenderLaunch>(body.Span);
@@ -333,6 +337,7 @@ public sealed class DesktopSession : IDesktopSession
         if (_supervisor.IsAlive) await Task.Run(() => _supervisor.Join(3000));
         _perf?.Dispose();
         _activity?.Dispose();
+        _screenPower?.Dispose();
         _input?.Dispose();
         _clipboard?.Dispose();
         _files.Dispose();

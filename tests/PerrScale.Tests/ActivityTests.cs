@@ -94,7 +94,7 @@ public class PhysicalInputTests(ITestOutputHelper output)
     [Fact]
     public void Ce_que_PerrScale_rejoue_ne_compte_pas()
     {
-        var used = new List<(InputKind, string)>();
+        var used = new List<(InputKind, string?)>();
         using var physical = new PhysicalInput((kind, name) => { lock (used) used.Add((kind, name)); });
         using var injector = new InputInjector();
         var silent = false;

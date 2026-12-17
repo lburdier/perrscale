@@ -29,6 +29,8 @@ public partial class ViewerWindow : Window, ICredentialPrompt
     private RenderWindow? _render;
     private ActivityWindow? _activityWindow;
     private ActivityReport? _activity;
+    private Dictionary<string, ScreenState> _screenPower = [];
+    private ScreenInfo? _screens;
     private readonly DispatcherTimer _activityTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private TimeSpan _activityOffset;
     private WriteableBitmap? _bitmap;
@@ -75,6 +77,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
 
         core.Health.Watch(_session);
         _session.ActivityReceived += r => Ui(() => OnActivityReport(r));
+        _session.ScreenPowerReceived += r => Ui(() => OnScreenPowerReport(r));
         _activityTimer.Tick += (_, _) => ShowActivity();
 
         Stage.MouseMove += (_, e) => SendMouse(MouseKind.Move, e);
@@ -126,7 +129,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
 
     private void OnState(SessionState state, string? message)
     {
-        if (state != SessionState.Connected) { SetCanUnlock(false); SetShield(false, false); _unlocking = null; _activityTimer.Stop(); ActivityTool.Visibility = Visibility.Collapsed; }
+        if (state != SessionState.Connected) { SetCanUnlock(false); SetShield(false, false); _unlocking = null; _activityTimer.Stop(); ActivityTool.Visibility = ScreensTool.Visibility = Visibility.Collapsed; _screenPower = []; }
         Tools.IsEnabled = ScreenTabs.IsEnabled = state == SessionState.Connected;
         StatsArea.Visibility = state == SessionState.Connected ? Visibility.Visible : Visibility.Hidden;
         switch (state)
@@ -145,6 +148,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
                 Overlay.Visibility = Visibility.Collapsed;
                 UpdateKeyboard();
                 _ = _session.WatchActivityAsync();
+                _ = _session.WatchScreenPowerAsync();
                 break;
         }
     }
@@ -250,6 +254,37 @@ public partial class ViewerWindow : Window, ICredentialPrompt
             _activityWindow.Show();
         }
         PerrScale.App.Ui.BringToFront(_activityWindow);
+    }
+
+    // ---------------------------------------------------------------- moniteurs allumés ou éteints
+
+    private void OnScreenPowerReport(ScreenPowerReport report)
+    {
+        var before = _screenPower;
+        _screenPower = report.Screens.DistinctBy(s => s.Name).ToDictionary(s => s.Name, s => s.State);
+        ScreensTool.Visibility = _screenPower.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ScreensTool.Content = ScreenPowerFormat.Summary(_screenPower.Values);
+        if (_screens is not { } screens) return;
+        OnScreens(screens); // les onglets portent l'état de leur écran
+
+        // Prévenir quand un moniteur change d'état : quelqu'un vient peut-être de s'installer, ou de partir.
+        var titles = screens.Titles();
+        var changed = screens.Monitors.Select((m, i) => (Title: titles[i], Was: before.GetValueOrDefault(m.Name), Now: _screenPower.GetValueOrDefault(m.Name)))
+            .Where(c => c.Was != ScreenState.Unknown && c.Now != ScreenState.Unknown && ScreenPowerFormat.IsDark(c.Was) != ScreenPowerFormat.IsDark(c.Now)).ToArray();
+        if (changed.Length > 0) ShowNotice($"Sur {DisplayName} : " + string.Join(", ", changed.Select(c => $"{c.Title} {ScreenPowerFormat.State(c.Now)}")) + ".");
+    }
+
+    private void OnScreenPower(object sender, RoutedEventArgs e)
+    {
+        if (_screens is not { } screens) return;
+        var titles = screens.Titles();
+        Open(ScreensTool, [.. screens.Monitors.Select((m, i) => ($"{titles[i]} : {ScreenPowerFormat.State(_screenPower.GetValueOrDefault(m.Name))}", m.Id == screens.Current, (Action)(() => ShowScreen(m.Id))))]);
+    }
+
+    private void ShowScreen(int id)
+    {
+        if (_screens is { } s) _screens = s with { Current = id }; // l'hôte le confirmera ; d'ici là, les onglets peuvent être redessinés
+        _ = _session.SetViewAsync(_session.View with { MonitorId = id });
     }
 
     // ---------------------------------------------------------------- déverrouillage
@@ -502,6 +537,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
     /// <summary>Un onglet par écran distant, dans leur ordre sur le bureau, précédés de « tous les écrans ».</summary>
     private void OnScreens(ScreenInfo screen)
     {
+        _screens = screen;
         ScreenBar.Visibility = screen.Monitors.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
         ScreenTabs.Children.Clear();
         if (screen.Monitors.Length < 2) return;
@@ -511,7 +547,9 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         for (var i = 0; i < titles.Length; i++)
         {
             var m = screen.Monitors[i];
-            Add(m.Id, "screen", titles[i], $"{titles[i]}, {m.Width} × {m.Height}{(m.Primary ? ", écran principal" : "")}");
+            var power = _screenPower.GetValueOrDefault(m.Name);
+            Add(m.Id, "screen", ScreenPowerFormat.IsDark(power) ? $"{titles[i]} ({ScreenPowerFormat.State(power)})" : titles[i],
+                $"{titles[i]}, {m.Width} × {m.Height}{(m.Primary ? ", écran principal" : "")}{(_screenPower.ContainsKey(m.Name) ? ", " + ScreenPowerFormat.State(power) : "")}");
         }
 
         void Add(int id, string icon, string? title, string description)
@@ -519,11 +557,11 @@ public partial class ViewerWindow : Window, ICredentialPrompt
             var tab = new RadioButton
             {
                 Style = (Style)FindResource("ScreenTab"), ToolTip = description, IsChecked = id == screen.Current,
-                Content = title is null ? null : new TextBlock { Text = title, Margin = new Thickness(10, 0, 0, 0), MaxWidth = 200, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis }
+                Content = title is null ? null : new TextBlock { Text = title, Margin = new Thickness(10, 0, 0, 0), MaxWidth = 280, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis }
             };
             Deco.SetIcon(tab, icon);
             AutomationProperties.SetName(tab, description);
-            tab.Checked += (_, _) => _ = _session.SetViewAsync(_session.View with { MonitorId = id });
+            tab.Checked += (_, _) => ShowScreen(id);
             ScreenTabs.Children.Add(tab);
         }
     }

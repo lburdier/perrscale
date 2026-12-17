@@ -49,6 +49,7 @@ public sealed unsafe class KeyboardHook : IDisposable
     private void Run()
     {
         _threadId = GetCurrentThreadId();
+        using var yielded = PhysicalInput.YieldToHook(mouse: false); // sans quoi ce filtre ne serait jamais appelé
         _hook = SetWindowsHookExW(LowLevelKeyboard, _proc, GetModuleHandleW(0), 0);
         Msg m;
         _ready.Set();
@@ -77,6 +78,7 @@ public sealed unsafe class KeyboardHook : IDisposable
             return 1;
         }
 
+        PhysicalInput.KeySeenByHook(k.Flags);
         var alt = Alt || (k.Flags & AltDown) != 0;
         if (k.Vk == Enter && Control && alt) { _toggleFullScreen(); return 1; }
         var system = k.Vk is LeftWin or RightWin || alt && k.Vk is Tab or Escape or Space || Control && k.Vk == Escape;

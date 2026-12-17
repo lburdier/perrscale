@@ -113,6 +113,66 @@ public class InjectionTests
         Assert.True(SpinWait.SpinUntil(() => !IsDown, 3000));
     }
 
+    [StructLayout(LayoutKind.Sequential)] private struct Message { public nint Window; public uint Id; public nint W, L; public uint Time; public int X, Y; }
+    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern nint CreateWindowExW(uint ex, string name, string title, uint style, int x, int y, int w, int h, nint parent, nint menu, nint instance, nint data);
+    [DllImport("user32")] private static extern bool DestroyWindow(nint window);
+    [DllImport("user32")] private static extern bool SetForegroundWindow(nint window);
+    [DllImport("user32")] private static extern nint GetForegroundWindow();
+    [DllImport("user32")] private static extern bool PeekMessageW(out Message m, nint window, uint min, uint max, uint remove);
+    [DllImport("user32")] private static extern nint DispatchMessageW(ref Message m);
+
+    [StructLayout(LayoutKind.Sequential)] private struct RawDevice { public ushort Page, Usage; public uint Flags; public nint Target; }
+    [DllImport("user32", SetLastError = true)] private static extern uint GetRegisteredRawInputDevices([Out] RawDevice[]? devices, ref uint count, int size);
+
+    private static bool WatchesKeyboard()
+    {
+        uint count = 16;
+        var devices = new RawDevice[count];
+        var read = GetRegisteredRawInputDevices(devices, ref count, Marshal.SizeOf<RawDevice>());
+        return read != uint.MaxValue && devices.Take((int)read).Any(d => d is { Page: 1, Usage: 6 });
+    }
+
+    /// <summary>
+    /// Comme dans une vraie session : la fenêtre au premier plan est celle du programme qui capte le clavier. Windows n'appelle plus
+    /// cette capture si le même programme écoute aussi les claviers physiques.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Le_capteur_clavier_marche_dans_sa_propre_fenetre(bool watched)
+    {
+        using var physical = watched ? new PhysicalInput((_, _) => { }) : null;
+        var keys = new ConcurrentQueue<KeyMessage>();
+        var (stop, front) = (false, false);
+        var thread = new Thread(() =>
+        {
+            const uint popupVisible = 0x90000000;
+            var window = CreateWindowExW(0, "STATIC", "Essai du clavier", popupVisible, 0, 0, 300, 100, 0, 0, 0, 0);
+            while (!Volatile.Read(ref stop))
+            {
+                if (GetForegroundWindow() != window) { keybd_event(0x87, 0x76, 0, InputInjector.Signature); keybd_event(0x87, 0x76, 2, InputInjector.Signature); SetForegroundWindow(window); }
+                Volatile.Write(ref front, GetForegroundWindow() == window);
+                while (PeekMessageW(out var m, 0, 0, 0, 1)) DispatchMessageW(ref m);
+                Thread.Sleep(5);
+            }
+            DestroyWindow(window);
+        });
+        thread.Start();
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref front), 5000), "la fenêtre n'est pas passée au premier plan");
+            Assert.Equal(watched, WatchesKeyboard());
+            using var hook = new KeyboardHook(keys.Enqueue, () => { }, captureSystemKeys: true);
+            for (var i = 0; i < 5; i++) { keybd_event(0x86, 0x6E, 0, 0); keybd_event(0x86, 0x6E, 2, 0); Thread.Sleep(50); }
+            Thread.Sleep(200);
+            Assert.True(Volatile.Read(ref front));
+            Assert.Equal(5, keys.Count(k => k is { VirtualKey: 0x86, Down: true }));
+            hook.Dispose();
+            Assert.Equal(watched, WatchesKeyboard()); // la surveillance reprend après la capture
+        }
+        finally { Volatile.Write(ref stop, true); thread.Join(); }
+    }
+
     [Fact]
     public void Le_pointeur_atteint_la_position_demandee()
     {

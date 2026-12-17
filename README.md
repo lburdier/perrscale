@@ -22,6 +22,7 @@ Pour accéder à un PC sans personne devant : **accès et sécurité**, activez 
 | Commande | Clavier, souris, touches Windows, presse-papiers, transfert de fichiers et de dossiers, alimentation |
 | Verrou | Écran de verrouillage sur tous les écrans du PC contrôlé, sans fermer la session ; fond au choix ; garde automatique |
 | Activité sur place | Dit quand le clavier ou la souris branchés au PC ont servi, et lesquels |
+| Moniteurs | Dit si chaque écran du PC distant est allumé, en veille ou éteint, et prévient quand cela change |
 | Réseau | Connexion directe entre réseaux différents, sinon relais ; reconnexion automatique |
 | Ordinateurs | Liste avec état en direct, plusieurs sessions à la fois, appareils de confiance, réveil par le réseau |
 | [Rendu](docs/RENDU.md) | Envoie un projet Blender (ou autre) à un PC, lance le calcul, prépare le lien SwissTransfer du résultat |
@@ -69,6 +70,7 @@ Vous voyez le même écran à distance : levez le verrou pour travailler. Le fon
 ## Limites connues
 
 - Pas de son, ni d'impression à distance.
+- L'état des moniteurs vient des moniteurs eux-mêmes (DDC/CI). Beaucoup de portables, de téléviseurs et d'adaptateurs ne le donnent pas : « état inconnu ». Un moniteur qui cesse de répondre est dit « probablement éteint ». Certains, une fois éteints, disparaissent de Windows : leur onglet disparaît aussi.
 - Le verrou PerrScale exige un compte Windows protégé par un mot de passe. Ctrl+Alt+Suppr reste toujours à Windows.
 - Au déclenchement de la garde, les écrans sont masqués aussitôt, mais le verrou complet met jusqu'à quelques secondes à s'afficher.
 - L'image est compressée en JPEG par zones : nette et légère pour le bureau, moins efficace qu'un codec vidéo pour un film ou un jeu.

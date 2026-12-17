@@ -296,16 +296,13 @@ public sealed unsafe class InputBlock : IDisposable
     [DllImport("kernel32")] private static extern nint GetModuleHandleW(nint name);
 
     private const int LowLevelKeyboard = 13, LowLevelMouse = 14;
-    private const uint Quit = 0x12, AltDown = 0x20, Released = 0x80, Injected = 0x10;
+    private const uint Quit = 0x12, AltDown = 0x20, Released = 0x80;
 
     private readonly bool _everything;
     private readonly HookProc _keyboardProc, _mouseProc;
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new();
     private uint _threadId;
-
-    /// <summary>Une touche d'un clavier physique vient d'être enfoncée, bloquée ou non. Appelé sur le fil du filtre : doit rendre la main aussitôt.</summary>
-    public event Action? PhysicalKey;
 
     /// <param name="everything">Vrai : tout le clavier et toute la souris. Faux : le clavier, sauf les touches de <see cref="IsAllowed"/>.</param>
     public InputBlock(bool everything)
@@ -319,6 +316,7 @@ public sealed unsafe class InputBlock : IDisposable
     private void Run()
     {
         _threadId = GetCurrentThreadId();
+        using var yielded = PhysicalInput.YieldToHook(mouse: _everything); // sans quoi ces filtres ne seraient jamais appelés
         var keyboard = SetWindowsHookExW(LowLevelKeyboard, _keyboardProc, GetModuleHandleW(0), 0);
         var mouse = _everything ? SetWindowsHookExW(LowLevelMouse, _mouseProc, GetModuleHandleW(0), 0) : 0;
         Msg m;
@@ -348,7 +346,7 @@ public sealed unsafe class InputBlock : IDisposable
     {
         if (code < 0) return CallNextHookEx(0, code, w, l);
         var k = *(KeyInfo*)l;
-        if ((k.Flags & (Released | Injected)) == 0) PhysicalKey?.Invoke();
+        if ((k.Flags & Released) == 0) PhysicalInput.KeySeenByHook(k.Flags);
         // Un relâchement passe toujours : une touche enfoncée avant le verrou resterait sinon « collée » après lui.
         var allowed = (k.Flags & Released) != 0
             || (_everything ? IsModifier(k.Vk) : IsAllowed(k.Vk, (k.Flags & AltDown) != 0, GetAsyncKeyState(0x11) < 0, GetAsyncKeyState(0xA5) < 0));

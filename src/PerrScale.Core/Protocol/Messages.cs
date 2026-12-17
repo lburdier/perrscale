@@ -24,7 +24,7 @@ public enum MessageType : ushort
 
     RenderLaunch = 70, RenderLaunched,
 
-    HealthRequest = 80, HealthReport, PerfRequest, PerfReport, ActivityRequest, ActivityReport
+    HealthRequest = 80, HealthReport, PerfRequest, PerfReport, ActivityRequest, ActivityReport, ScreenPowerRequest, ScreenPowerReport
 }
 
 public static class Json

@@ -89,7 +89,7 @@ public sealed class ShieldCenter
         return null;
     }
 
-    private void OnPhysicalInput(InputKind kind, string device)
+    private void OnPhysicalInput(InputKind kind, string? device)
     {
         if (Environment.TickCount64 < Volatile.Read(ref _watchFrom) || _shield.IsActive || Interlocked.Exchange(ref _reacting, 1) != 0) return;
         _core.OnUi(async () =>
@@ -99,7 +99,7 @@ public sealed class ShieldCenter
                 if (_shield.IsActive || !Watching || ScreenShield.InputDesktopName() != "Default") return;
                 Cover(); // tout de suite : l'écran de verrouillage, lui, met jusqu'à quelques secondes à démarrer
                 var what = kind == InputKind.Keyboard ? "le clavier" : "la souris";
-                _core.Audit.Write("Garde déclenchée", detail: $"quelqu'un a utilisé {what} ({device})");
+                _core.Audit.Write("Garde déclenchée", detail: $"quelqu'un a utilisé {what}" + (device is null ? "" : $" ({device})"));
                 if (await Task.Run(() => Raise($"Verrouillée automatiquement : quelqu'un a utilisé {what} de cet ordinateur.")) is null) return;
                 // L'écran n'a pas pu s'afficher : verrouiller par Windows plutôt que de rendre la session.
                 _shield.LockWindows();
@@ -262,14 +262,6 @@ internal static class ShieldScreen
         using var awake = new KeepAwake(display: true); // ni veille ni écran de veille : ils verrouilleraient Windows, que seul un mot de passe rouvre
         using var connection = link;
         using var block = new InputBlock(everything: false);
-        // Le clavier est relevé par le filtre, qui voit aussi les touches qu'il bloque ; la souris et les noms d'appareils, par Windows.
-        var lastKey = 0L;
-        block.PhysicalKey += () =>
-        {
-            if (Environment.TickCount64 - lastKey < 1000) return;
-            lastKey = Environment.TickCount64;
-            _ = Task.Run(() => link.Report(InputKind.Keyboard, null));
-        };
         using var physical = new PhysicalInput((kind, name) => link.Report(kind, name));
         using var shortcuts = AccessibilityShortcuts.Suspend();
 
@@ -348,6 +340,7 @@ internal static class ShieldScreen
             {
                 var w = new ShieldWindow(screen, windows.Count == 0 ? ShieldRole.Main : ShieldRole.Side, reason, background);
                 if (windows.Count == 0) { w.PasswordEntered += SignIn; w.ShutdownRequested += Shutdown; w.LockRequested += LockWindows; w.ContentRendered += (_, _) => Reveal(); }
+                else w.Activated += (_, _) => Main().Activate(); // le clavier reste au champ du mot de passe, où qu'on clique
                 windows.Add(w);
             }
             if (said is { } last) Main().Say(last.Text, last.Problem);

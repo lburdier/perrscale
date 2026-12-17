@@ -78,6 +78,7 @@ public sealed class RemoteSession : IAsyncDisposable
     public event Action<HealthReport>? HealthReceived;
     public event Action<PerfSample>? PerfReceived;
     public event Action<ActivityReport>? ActivityReceived;
+    public event Action<ScreenPowerReport>? ScreenPowerReceived;
     public event Action<SessionStats>? StatsUpdated;
 
     /// <summary>Affiche l'image ; l'accusé de réception part quand la tâche se termine, ce qui règle la cadence de l'hôte.</summary>
@@ -203,6 +204,7 @@ public sealed class RemoteSession : IAsyncDisposable
             case MessageType.PowerResult: PowerCompleted?.Invoke(Json.Read<PowerResult>(m.Body)); break;
             case MessageType.ShieldResult: ShieldCompleted?.Invoke(Json.Read<ShieldResult>(m.Body)); break;
             case MessageType.HealthReport: HealthReceived?.Invoke(Json.Read<HealthReport>(m.Body)); break;
+            case MessageType.ScreenPowerReport: ScreenPowerReceived?.Invoke(Json.Read<ScreenPowerReport>(m.Body)); break;
             case MessageType.ActivityReport: ActivityReceived?.Invoke(Json.Read<ActivityReport>(m.Body)); break;
             case MessageType.PerfReport: PerfReceived?.Invoke(Json.Read<PerfSample>(m.Body)); break;
             case MessageType.RenderLaunched: RenderLaunched?.Invoke(Json.Read<RenderLaunched>(m.Body)); break;
@@ -349,6 +351,8 @@ public sealed class RemoteSession : IAsyncDisposable
     /// <summary>Demande, ou arrête, l'envoi d'un relevé des performances par seconde. Sans effet sur un hôte 1.0.5 ou antérieur.</summary>
     public Task WatchPerfAsync(bool on) => SendAsync(MessageType.PerfRequest, new byte[] { (byte)(on ? 1 : 0) });
     /// <summary>Suit l'utilisation du clavier et de la souris physiques. Sans réponse sur un hôte 1.0.5 ou antérieur.</summary>
+    /// <summary>Suit l'état allumé ou éteint des moniteurs. Sans réponse sur un hôte 1.0.6 ou antérieur.</summary>
+    public Task WatchScreenPowerAsync() => SendAsync(MessageType.ScreenPowerRequest, ReadOnlyMemory<byte>.Empty);
     public Task WatchActivityAsync() => SendAsync(MessageType.ActivityRequest, ReadOnlyMemory<byte>.Empty);
     public Task RequestHealthAsync() => SendAsync(MessageType.HealthRequest, ReadOnlyMemory<byte>.Empty);
     public Task LaunchRenderAsync(RenderLaunch launch) => SendAsync(MessageType.RenderLaunch, Json.Write(launch));

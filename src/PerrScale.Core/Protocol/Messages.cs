@@ -138,7 +138,20 @@ public sealed record UnlockRequest(string Secret);
 public sealed record UnlockFailed(string Error);
 
 /// <summary>Affiche ou lève l'écran de verrouillage PerrScale, qui protège la session ouverte sans la fermer.</summary>
-public sealed record ShieldRequest(bool On);
+public sealed record ShieldRequest(bool On)
+{
+    /// <summary>Apparence de l'écran. Ignorée par les hôtes 1.0.7 et antérieurs, qui affichent toujours le verrouillage.</summary>
+    public ShieldStyle Style { get; init; }
+}
+
+public enum ShieldStyle
+{
+    /// <summary>Celle choisie sur l'ordinateur verrouillé.</summary>
+    Default,
+    Lock,
+    /// <summary>Un écran de mise à jour de Windows ; un clic ou une touche fait apparaître le verrouillage.</summary>
+    Update
+}
 /// <summary>Active ou arrête la garde. Réponse par <see cref="ShieldResult"/> seulement en cas de refus.</summary>
 public sealed record ShieldWatchRequest(bool On);
 public sealed record ShieldResult(bool On, bool Ok, string? Error = null);

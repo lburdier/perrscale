@@ -218,7 +218,13 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         if (on) ShowNotice($"Garde activée : si quelqu'un touche le clavier ou la souris de {DisplayName}, son écran se verrouille.");
     }
 
-    private void OnShield(object sender, RoutedEventArgs e) => _ = _session.ShieldAsync(sender == ShieldTool);
+    private void OnShield(object sender, RoutedEventArgs e)
+    {
+        if (sender != ShieldTool) { _ = _session.ShieldAsync(false); return; }
+        Open(ShieldTool,
+            ("Écran de verrouillage PerrScale", false, () => _ = _session.ShieldAsync(true, ShieldStyle.Lock)),
+            ("Écran de mise à jour Windows (un clic montre le verrouillage)", false, () => _ = _session.ShieldAsync(true, ShieldStyle.Update)));
+    }
 
     // ---------------------------------------------------------------- activité sur place
 

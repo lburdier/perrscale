@@ -16,6 +16,13 @@ namespace PerrScale.Tests;
 public class ShieldTests
 {
     [Fact]
+    public void L_apparence_voyage_et_un_controleur_ancien_laisse_choisir_l_hote()
+    {
+        Assert.Equal(ShieldStyle.Default, Json.Read<ShieldRequest>(Encoding.UTF8.GetBytes("{\"on\":true}")).Style);
+        Assert.Equal(ShieldStyle.Update, Json.Read<ShieldRequest>(Json.Write(new ShieldRequest(true) { Style = ShieldStyle.Update })).Style);
+    }
+
+    [Fact]
     public void Le_verrou_exige_le_droit_clavier_et_souris()
     {
         var body = Json.Write(new ShieldRequest(true));
@@ -51,7 +58,7 @@ public class ShieldTests
         var sent = new List<(MessageType Type, byte[] Body)>();
         var asked = new List<bool>();
         await using var session = new DesktopSession((_, type, body) => { lock (sent) sent.Add((type, body.ToArray())); return default; },
-            new DesktopSessionOptions { Shield = on => { asked.Add(on); return on ? "refusé pour l'essai" : null; } });
+            new DesktopSessionOptions { Shield = r => { asked.Add(r.On); return r.On ? "refusé pour l'essai" : null; } });
         await session.HandleAsync(MessageType.Shield, Json.Write(new ShieldRequest(true)));
         await session.HandleAsync(MessageType.Shield, Json.Write(new ShieldRequest(false)));
         Assert.Equal([true, false], asked);
@@ -392,14 +399,16 @@ public class ShieldScreenTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)] // après un clic sur un autre écran : c'est la fenêtre de celui-ci qui a été activée
-    public void Le_mot_de_passe_se_tape_a_distance(bool clickElsewhere)
+    [InlineData(false, false)]
+    [InlineData(true, false)] // après un clic sur un autre écran : c'est la fenêtre de celui-ci qui a été activée
+    [InlineData(false, true)] // apparence de mise à jour : la première lettre l'ouvre et compte déjà
+    [InlineData(true, true)]  // un clic sur un écran secondaire l'ouvre partout
+    public void Le_mot_de_passe_se_tape_a_distance(bool clickElsewhere, bool update)
     {
         using var input = new InputInjector(); // créé avant le verrou, comme dans une session déjà ouverte
         input.Key(new KeyMessage(0, 0xFF, false, false));
         var shield = NewShield();
-        Assert.Null(shield.Raise(null));
+        Assert.Null(shield.Raise(null, update: update));
         try
         {
             Thread.Sleep(700);
@@ -428,6 +437,69 @@ public class ShieldScreenTests(ITestOutputHelper output)
         finally { shield.Lower(); }
         Assert.Equal(["Faux @#9", "Bon mot 2 passe!"], _typed);
         Assert.Equal(ShieldEnd.Password, _end);
+    }
+
+    /// <summary>Couleur moyenne d'une bande en haut de l'écran principal, là où il n'y a ni texte ni horloge.</summary>
+    private static unsafe (int R, int G, int B) TopColor()
+    {
+        (int, int, int) found = default;
+        OnShownDesktop(() =>
+        {
+            var main = Monitors.Enumerate().First(m => m.Primary);
+            using var capturer = ScreenCapturer.Create(main);
+            var dirty = new TileMap(main.Width, main.Height);
+            for (var i = 0; i < 40 && (i < 4 || !ShowsSomething(capturer.Frame)); i++) capturer.Capture(50, dirty);
+            long r = 0, g = 0, b = 0, n = 0;
+            var f = capturer.Frame;
+            for (var y = 4; y < 24; y += 2)
+            for (var x = f.Width / 3; x < f.Width * 2 / 3; x += 7, n++)
+            {
+                var p = f.Data + y * f.Stride + x * 4;
+                (b, g, r) = (b + p[0], g + p[1], r + p[2]);
+            }
+            found = ((int)(r / n), (int)(g / n), (int)(b / n));
+        });
+        return found;
+    }
+
+    [Fact]
+    public void En_mise_a_jour_un_clic_montre_le_verrouillage_sans_rien_lever()
+    {
+        using var input = new InputInjector();
+        var shield = NewShield();
+        Assert.Null(shield.Raise(null, update: true));
+        try
+        {
+            Thread.Sleep(600);
+            var before = TopColor();
+            output.WriteLine($"écran de mise à jour : {before}");
+            Assert.Equal((0x00, 0x37, 0x7A), before);
+            if (Environment.GetEnvironmentVariable("PERRSCALE_IMAGES") is { } folder) OnShownDesktop(() => SaveMain(Path.Combine(folder, "verrou-maj.png")));
+
+            var main = Monitors.Enumerate().First(m => m.Primary);
+            input.View = main;
+            input.Mouse(new MouseMessage(MouseKind.Button, MouseButtonId.Left, true, 52000, 12000, 0));
+            input.Mouse(new MouseMessage(MouseKind.Button, MouseButtonId.Left, false, 52000, 12000, 0));
+            Thread.Sleep(600);
+            var after = TopColor();
+            output.WriteLine($"après le clic : {after}");
+            Assert.NotEqual(before, after);
+            Assert.True(shield.IsActive); // seulement montré : rien n'est levé
+            Assert.Empty(_typed);
+        }
+        finally { shield.Lower(); }
+        Assert.True(_done.Wait(5000));
+        Assert.Equal(ShieldEnd.Lifted, _end);
+        Assert.Equal(0, _locked);
+    }
+
+    private static unsafe void SaveMain(string path)
+    {
+        var main = Monitors.Enumerate().First(m => m.Primary);
+        using var capturer = ScreenCapturer.Create(main);
+        var dirty = new TileMap(main.Width, main.Height);
+        for (var i = 0; i < 12; i++) capturer.Capture(50, dirty);
+        Save(capturer.Frame, path);
     }
 
     [Fact]

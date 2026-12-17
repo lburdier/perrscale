@@ -50,6 +50,7 @@
                 </ControlTemplate.Triggers>
             </ControlTemplate></Setter.Value></Setter>
         </Style>
+        <Style x:Key="UpdateLine" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource Large}"/><Setter Property="FontSize" Value="23"/><Setter Property="FontWeight" Value="Light"/><Setter Property="Foreground" Value="White"/><Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="Margin" Value="0,2"/></Style>
         <Style x:Key="TileTitle" TargetType="TextBlock"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="White"/></Style>
         <Style x:Key="TileNote" TargetType="TextBlock"><Setter Property="FontSize" Value="12.5"/><Setter Property="Foreground" Value="#D9FFFFFF"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,3,0,0"/></Style>
     </Window.Resources>
@@ -121,5 +122,19 @@
                 </Grid>
             </Grid>
         </Viewbox>
+
+        <!-- Apparence de mise à jour de Windows 11, par-dessus tout le reste jusqu'au premier clic ou à la première touche. -->
+        <Grid x:Name="Curtain" Background="#00377A" Visibility="Collapsed" MouseDown="OnCurtainClick">
+            <Viewbox Stretch="Uniform">
+                <Grid Width="1280" Height="720">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,40,0,0">
+                        <Canvas x:Name="Spinner" Width="48" Height="48" HorizontalAlignment="Center" Margin="0,0,0,44" IsHitTestVisible="False"/>
+                        <TextBlock Text="Mise à jour en cours" Style="{StaticResource UpdateLine}"/>
+                        <TextBlock x:Name="UpdatePercent" Style="{StaticResource UpdateLine}"/>
+                        <TextBlock Text="Ne mettez pas votre ordinateur hors tension." Style="{StaticResource UpdateLine}"/>
+                    </StackPanel>
+                </Grid>
+            </Viewbox>
+        </Grid>
     </Grid>
 </Window>

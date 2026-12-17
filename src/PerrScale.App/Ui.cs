@@ -56,6 +56,15 @@ internal static class Ui
         _ => ("état inconnu", "Off")
     };
 
+    /// <summary>« garde active », « verrouillé par PerrScale, garde active », ou null s'il n'y a rien à dire.</summary>
+    public static string? Describe(PresenceGuard guard) => guard switch
+    {
+        PresenceGuard.Watching => "garde active : se verrouille dès qu'on touche son clavier ou sa souris",
+        PresenceGuard.Shielded => "écran verrouillé par PerrScale",
+        PresenceGuard.Watching | PresenceGuard.Shielded => "écran verrouillé par PerrScale, garde active",
+        _ => null
+    };
+
     public static string Icon(PresenceState? state) => state switch
     {
         PresenceState.Online => "screen-on", PresenceState.Locked => "screen-locked", PresenceState.Sleeping => "screen-sleep", _ => "screen-off"

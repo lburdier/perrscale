@@ -366,6 +366,36 @@ public class EndToEndTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task La_garde_n_est_annoncee_qu_aux_appareils_de_confiance()
+    {
+        await using var lab = await Lab.StartAsync(Unattended);
+        var seen = new ConcurrentDictionary<string, PresenceGuard>();
+        lab.ClientSignaling.GuardChanged += (id, g) => seen[id] = g;
+        await lab.Host.SetGuardAsync(PresenceGuard.Watching);
+        await lab.ClientSignaling.WatchAsync([lab.HostIdentity.Id]);
+        await Wait.Until(() => seen.ContainsKey(lab.HostIdentity.Id), "présence");
+        await Task.Delay(300);
+        Assert.Equal(PresenceGuard.None, seen[lab.HostIdentity.Id]); // inconnu : n'en sait rien
+
+        lab.Host.Config.Update(c => c.WithTrusted(new TrustedDevice(lab.ClientIdentity.Id, lab.ClientIdentity.PublicKey, "x", SessionPermissions.All, default)));
+        await Wait.Until(() => seen[lab.HostIdentity.Id] == PresenceGuard.Watching, "garde annoncée");
+        await lab.Host.SetGuardAsync(PresenceGuard.Watching | PresenceGuard.Shielded);
+        await Wait.Until(() => seen[lab.HostIdentity.Id] == (PresenceGuard.Watching | PresenceGuard.Shielded), "verrou annoncé");
+        await lab.Host.SetStateAsync(PresenceState.Sleeping);
+        await lab.HostSignaling.DisposeAsync();
+        await Task.Delay(300);
+        Assert.Equal(PresenceGuard.Watching | PresenceGuard.Shielded, seen[lab.HostIdentity.Id]); // en veille, la garde tient toujours
+
+        // Reconnecté après une coupure : il annonce de nouveau sa garde, sans attendre de changement.
+        var again = lab.Signaling(lab.HostIdentity, true);
+        lab.Host.Attach(again);
+        await lab.Host.SetStateAsync(PresenceState.Online);
+        await lab.Host.SetGuardAsync(PresenceGuard.None);
+        again.Start();
+        await Wait.Until(() => seen[lab.HostIdentity.Id] == PresenceGuard.None, "garde arrêtée");
+    }
+
+    [Fact]
     public async Task Cle_de_serveur_incorrecte_refusee()
     {
         await using var lab = await Lab.StartAsync();

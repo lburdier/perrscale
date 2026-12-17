@@ -34,6 +34,7 @@ public sealed class ScreenShield
     /// <summary>Début du nom de ses bureaux. Chaque affichage crée le sien : un programme resté sur un ancien ne réapparaît jamais.</summary>
     public const string DesktopPrefix = "PerrScaleVerrou";
     public const string Argument = "--shield";
+    public const string UpdateLook = "maj";
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct StartupInfo
@@ -101,7 +102,8 @@ public sealed class ScreenShield
     /// <summary>Affiche l'écran de verrouillage sur tous les écrans. Renvoie un message en cas d'échec, null sinon.</summary>
     /// <param name="reason">Phrase affichée sur l'écran, par exemple qui a demandé le verrouillage ; null s'il est demandé sur place.</param>
     /// <param name="background">Chemin de l'image de fond ; null pour le fond de secours.</param>
-    public string? Raise(string? reason, string? background = null)
+    /// <param name="update">Apparence d'une mise à jour de Windows, jusqu'au premier clic ou à la première touche.</param>
+    public string? Raise(string? reason, string? background = null, bool update = false)
     {
         lock (_gate)
         {
@@ -119,7 +121,7 @@ public sealed class ScreenShield
             using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\PerrScale.Verrou.Pret." + id);
 
             static string Encoded(string? text) => string.IsNullOrEmpty(text) ? "-" : Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
-            var command = new StringBuilder($"\"{Executable}\" {Argument} {Environment.ProcessId} {id} {Encoded(reason)} {Encoded(background)}");
+            var command = new StringBuilder($"\"{Executable}\" {Argument} {Environment.ProcessId} {id} {Encoded(reason)} {Encoded(background)} {(update ? UpdateLook : "-")}");
             var startup = new StartupInfo { Size = Marshal.SizeOf<StartupInfo>(), Desktop = @"WinSta0\" + name };
             var shortcuts = AccessibilityShortcuts.Remember(); // l'écran les suspend et les rétablit lui-même, sauf s'il s'arrête anormalement
             if (!CreateProcessW(null, command, 0, 0, false, 0, 0, null, ref startup, out var info))

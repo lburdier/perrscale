@@ -30,7 +30,7 @@ public sealed record DesktopSessionOptions
     public uint FirstFrameId { get; init; }
 
     /// <summary>Affiche (vrai) ou lève (faux) l'écran de verrouillage PerrScale ; renvoie un message en cas d'échec. Absent en mode service.</summary>
-    public Func<bool, string?>? Shield { get; init; }
+    public Func<ShieldRequest, string?>? Shield { get; init; }
 
     /// <summary>Active ou arrête la garde, qui affiche cet écran au premier contact avec le clavier ou la souris physiques ; renvoie un message en cas de refus.</summary>
     public Func<bool, string?>? WatchInput { get; init; }
@@ -103,10 +103,10 @@ public sealed class DesktopSession : IDesktopSession
             case MessageType.Clipboard: _clipboard?.Set(ClipboardContent.Read(body.Span)); break;
             case MessageType.Unlock: _ = UnlockAsync(Json.Read<UnlockRequest>(body.Span).Secret); break;
             case MessageType.Shield when _options.Shield is { } shield:
-                var wanted = Json.Read<ShieldRequest>(body.Span).On;
+                var wanted = Json.Read<ShieldRequest>(body.Span);
                 _input?.ReleaseAll();
                 var refusal = await Task.Run(() => shield(wanted)); // attend l'affichage : pas sur le fil de réception
-                await _send(Lane.Control, MessageType.ShieldResult, Json.Write(new ShieldResult(wanted, refusal is null, refusal)));
+                await _send(Lane.Control, MessageType.ShieldResult, Json.Write(new ShieldResult(wanted.On, refusal is null, refusal)));
                 break;
             case MessageType.ShieldWatch when _options.WatchInput is { } watchInput:
                 if (watchInput(Json.Read<ShieldWatchRequest>(body.Span).On) is { } declined) await _send(Lane.Control, MessageType.ShieldResult, Json.Write(new ShieldResult(true, false, declined)));

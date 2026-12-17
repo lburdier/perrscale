@@ -49,6 +49,12 @@ public partial class HomePage : UserControl, IDisposable
             HostNoteAction.Content = "accepter les connexions";
         }
 
+        var guarded = _core.Settings.Computers.Select(c => (c, Guard: _core.GuardOf(c.Id))).Where(c => c.Guard != PresenceGuard.None)
+            .OrderBy(c => c.c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(c => new { c.c.Id, c.c.Name, State = Ui.Describe(c.Guard) + (_core.PresenceOf(c.c.Id) == PresenceState.Sleeping ? " (en veille)" : "") }).ToList();
+        GuardSection.Visibility = Show(guarded.Count > 0);
+        GuardedList.ItemsSource = guarded;
+
         UnlockSection.Visibility = Show(_core.CanOfferUnlock);
         UnlockText.Text = _core.Unlock.Message;
         UnlockAction.Content = _core.Unlock.State switch { UnlockState.On => "désactiver", UnlockState.Refused or UnlockState.Failed => "réessayer", _ => "activer" };
@@ -62,6 +68,7 @@ public partial class HomePage : UserControl, IDisposable
             : "Accepté. Protège la session ouverte sans la fermer, sur tous les écrans. Il se lève à distance, ou ici avec " + (shield.UnattendedPassword is null ? "le mot de passe que vous avez choisi pour lui." : "le mot de passe permanent de l'accès à distance.");
         ShieldAction.Content = shield.ShieldReady ? "verrouiller maintenant" : "accepter ce mode…";
         ShieldRefuse.Visibility = Show(shield.ShieldReady);
+        ShieldUpdateLook.IsChecked = _core.Settings.ShieldAsUpdate;
         WatchInput.Visibility = WatchInputNote.Visibility = Show(shield.ShieldReady);
         WatchInput.IsChecked = _core.Shield.Watching;
         WatchInputNote.Text = _core.Shield.Watching
@@ -110,6 +117,10 @@ public partial class HomePage : UserControl, IDisposable
         WatchInput.IsChecked = false;
         WatchInputNote.Text = refusal;
     }
+
+    private void OnOpenGuarded(object sender, RoutedEventArgs e) => _core.OpenViewer((string)((Button)sender).Tag);
+
+    private void OnShieldUpdateLook(object sender, RoutedEventArgs e) => _core.UpdateSettings(s => s with { ShieldAsUpdate = ShieldUpdateLook.IsChecked == true });
 
     private void OnShieldRefuse(object sender, RoutedEventArgs e) => _core.Shield.Refuse();
 

@@ -68,6 +68,8 @@ public sealed record AppSettings
     public bool InstallUpdates { get; init; }
     /// <summary>Demande à chaque ouverture l'accord de Windows pour l'aide de déverrouillage.</summary>
     public bool UnlockWithoutService { get; init; }
+    /// <summary>L'écran de verrouillage PerrScale prend l'apparence d'une mise à jour de Windows, sauf si le contrôleur en demande une autre.</summary>
+    public bool ShieldAsUpdate { get; init; }
     public Core.Rendering.RenderJob[] Renders { get; init; } = [];
 
     public static AppSettings Load(string path)
@@ -92,6 +94,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
 {
     private readonly BannerIndicator _banner = new(Application.Current.Dispatcher);
     private readonly Dictionary<string, PresenceState> _presence = [];
+    private readonly Dictionary<string, PresenceGuard> _guards = [];
     private SignalingClient? _signaling;
 
     public AppCore(AppPaths paths)
@@ -101,7 +104,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
         Identity = LoadIdentity(paths);
         Audit = new AuditLog(paths.Audit);
         HostConfig = new HostConfigStore(paths.HostConfig, new DpapiProtector(false));
-        Host = new HostEngine(Identity, HostConfig, Audit, new HostEngineOptions { Approval = this, DesktopFactory = c => Unlock!.Link.CreateSession(c, new Desktop.DesktopSessionOptions { Shield = on => Shield!.Set(on, c.PeerName), WatchInput = on => Shield!.Watch(on, c.PeerName), WatchingInput = () => Shield!.Watching }) });
+        Host = new HostEngine(Identity, HostConfig, Audit, new HostEngineOptions { Approval = this, DesktopFactory = c => Unlock!.Link.CreateSession(c, new Desktop.DesktopSessionOptions { Shield = r => Shield!.Set(r.On, c.PeerName, r.Style), WatchInput = on => Shield!.Watch(on, c.PeerName), WatchingInput = () => Shield!.Watching }) });
         Host.SessionsChanged += () => OnUi(() => { _banner.Show([.. Host.Sessions.Select(s => s.PeerName)]); Changed?.Invoke(); });
         Host.AccessCodeChanged += () => OnUi(() => Changed?.Invoke());
         HostConfig.Changed += _ => OnUi(() => Changed?.Invoke());
@@ -212,6 +215,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
                 Changed?.Invoke();
             });
             s.PresenceChanged += (id, state) => OnUi(() => { _presence[id] = state; Changed?.Invoke(); });
+            s.GuardChanged += (id, guard) => OnUi(() => { if (_guards.GetValueOrDefault(id) == guard) return; _guards[id] = guard; Changed?.Invoke(); });
             if (HostsConnections) Host.Attach(s);
             _ = s.WatchAsync(Settings.Computers.Select(c => c.Id));
             _signaling = s;
@@ -238,6 +242,8 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
 
     // ---------------------------------------------------------------- ordinateurs
 
+    /// <summary>Garde ou écran de verrouillage PerrScale d'un de vos ordinateurs, tel qu'il l'annonce par le serveur.</summary>
+    public PresenceGuard GuardOf(string id) => _guards.GetValueOrDefault(id);
     public PresenceState? PresenceOf(string id) => _presence.TryGetValue(id, out var s) ? s : null;
 
     public void Remember(SavedComputer computer) => UpdateSettings(s => s with { Computers = [.. s.Computers.Where(c => c.Id != computer.Id), computer] });

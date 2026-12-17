@@ -23,7 +23,7 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
         public void Send(SignalMessage m) => Outbox.Writer.TryWrite(m);
     }
 
-    private sealed record Presence(PresenceState State, HashSet<string> Watchers, DateTimeOffset Since);
+    private sealed record Presence(PresenceState State, HashSet<string> Watchers, DateTimeOffset Since, PresenceGuard Guard);
     private sealed record Pending(Device Controller, string Request, string TargetId, string Connection, string Session, DateTimeOffset Expires);
 
     private readonly ConcurrentDictionary<string, Device> _devices = new();
@@ -87,7 +87,7 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
         {
             Id = device.Id, StunPort = options.StunPort > 0 ? options.StunPort : null, StunServers = options.StunServers, Codes = true
         }, cts.Token);
-        if (device.AcceptsConnections) { UpdatePresence(device.Id, m.State ?? PresenceState.Online, m.Watchers ?? []); SetCode(device, m.Code); }
+        if (device.AcceptsConnections) { UpdatePresence(device.Id, m.State ?? PresenceState.Online, m.Watchers ?? [], m.Guard); SetCode(device, m.Code); }
         log.LogInformation("{Id} en ligne", device.Id);
         return device;
     }
@@ -126,7 +126,7 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
             case SignalType.Ping: device.Send(new SignalMessage(SignalType.Pong)); break;
 
             case SignalType.State when device.AcceptsConnections && m.State is { } state and not PresenceState.Offline:
-                UpdatePresence(device.Id, state, m.Watchers ?? []);
+                UpdatePresence(device.Id, state, m.Watchers ?? [], m.Guard);
                 SetCode(device, m.Code);
                 break;
 
@@ -203,9 +203,9 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
 
     // ---------------------------------------------------------------- présence
 
-    private void UpdatePresence(string id, PresenceState state, string[] watchers)
+    private void UpdatePresence(string id, PresenceState state, string[] watchers, PresenceGuard? guard)
     {
-        _presence[id] = new Presence(state, [.. watchers.Take(500)], DateTimeOffset.UtcNow);
+        _presence[id] = new Presence(state, [.. watchers.Take(500)], DateTimeOffset.UtcNow, (guard ?? PresenceGuard.None) & (PresenceGuard.Watching | PresenceGuard.Shielded));
         Broadcast(id);
     }
 
@@ -229,8 +229,9 @@ public sealed class SignalingHub(ServerOptions options, RelayTokens tokens, ILog
     {
         var connected = _devices.TryGetValue(id, out var target) && target.AcceptsConnections;
         var state = connected ? PresenceState.Online : PresenceState.Offline;
-        if (_presence.TryGetValue(id, out var p) && p.Watchers.Contains(watcher.Id)) state = connected || p.State == PresenceState.Sleeping ? p.State : PresenceState.Offline;
-        watcher.Send(new SignalMessage(SignalType.Presence) { Id = id, State = state });
+        var guard = PresenceGuard.None;
+        if (_presence.TryGetValue(id, out var p) && p.Watchers.Contains(watcher.Id) && (connected || p.State == PresenceState.Sleeping)) (state, guard) = (p.State, p.Guard);
+        watcher.Send(new SignalMessage(SignalType.Presence) { Id = id, State = state, Guard = guard });
     }
 
     // ---------------------------------------------------------------- bas niveau

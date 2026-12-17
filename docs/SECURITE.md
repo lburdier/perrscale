@@ -56,6 +56,8 @@ Windows réserve son écran de connexion aux programmes du système. Quand vous 
 - **En cas de problème.** Si l'écran est arrêté de force, si PerrScale se ferme ou si une fenêtre étrangère y résiste, la session est verrouillée par Windows. Un compte Windows sans mot de passe est refusé, car ce repli ne protégerait rien.
 - **Mot de passe.** Seule une empreinte est conservée, chiffrée avec les réglages. Après cinq erreurs, l'attente augmente à chaque essai. Il ne doit pas être celui de Windows.
 - **Limites.** Ctrl+Alt+Suppr appartient à Windows et mène à ses propres choix, dont fermer la session. Le verrou ne protège ni contre un administrateur, ni contre quelqu'un qui démonte ou redémarre le PC sur un autre système. Un programme déjà lancé dans la session continue de tourner.
+- **Écran de mise à jour.** Ce n'est qu'une apparence : le verrou, son isolement et son mot de passe restent les mêmes. Il cache la mention « Session verrouillée par PerrScale » jusqu'au premier clic ou à la première touche ; l'écran qui apparaît alors la montre toujours.
+- **Garde visible à distance.** Le PC annonce au serveur s'il est sous garde ou verrouillé par PerrScale. Le serveur ne transmet cette information qu'à ses appareils de confiance, comme l'état verrouillé ou en veille.
 - **Garde.** Entre le premier contact et l'affichage du verrou, les écrans sont masqués et les entrées ordinaires bloquées. Pendant ces quelques secondes, Ctrl+Maj+Échap peut encore ouvrir le Gestionnaire des tâches. Si vous vous absentez, affichez le verrou plutôt que de compter sur la garde seule.
 
 ## Activité sur place

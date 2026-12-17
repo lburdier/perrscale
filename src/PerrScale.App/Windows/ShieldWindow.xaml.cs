@@ -3,9 +3,11 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using PerrScale.Core.Protocol;
 
@@ -29,18 +31,28 @@ public partial class ShieldWindow : Window
     private readonly DispatcherTimer _confirm = new() { Interval = TimeSpan.FromSeconds(6) };
     private readonly string _shutdownNote, _detail;
     private bool _dismissed;
+    private readonly ShieldRole _role;
+    private readonly bool _update;
+    private readonly DispatcherTimer _idle = new() { Interval = IdleDelay };
     private long _armedAt;
 
     public event Action<string>? PasswordEntered;
     public event Action? ShutdownRequested;
     public event Action? LockRequested;
 
+    /// <summary>Apparence de mise à jour affichée (vrai) ou retirée (faux) par la personne devant cet écran, ou faute d'activité.</summary>
+    public event Action<bool>? CurtainChanged;
+
+    /// <summary>Sans clic ni touche pendant ce temps, l'écran de mise à jour revient, comme le rideau de l'écran de verrouillage de Windows.</summary>
+    public static readonly TimeSpan IdleDelay = TimeSpan.FromMinutes(1);
+
     /// <param name="screen">Écran à couvrir, en pixels.</param>
     /// <param name="reason">Pourquoi la session est verrouillée ; null si le verrouillage a été demandé sur place.</param>
     /// <param name="background">Image de fond ; null pour le fond de secours.</param>
-    public ShieldWindow(MonitorInfo screen, ShieldRole role, string? reason = null, string? background = null)
+    /// <param name="update">Commence par l'apparence d'une mise à jour de Windows.</param>
+    public ShieldWindow(MonitorInfo screen, ShieldRole role, string? reason = null, string? background = null, bool update = false)
     {
-        _screen = screen;
+        (_screen, _role, _update) = (screen, role, update);
         InitializeComponent();
         // Position approchée dès la création, pour naître sur le bon écran ; le rectangle exact est appliqué ensuite, en pixels.
         (Left, Top) = (screen.X / Scale, screen.Y / Scale);
@@ -61,12 +73,19 @@ public partial class ShieldWindow : Window
 
         _clock.Tick += (_, _) => Tick();
         _confirm.Tick += (_, _) => Disarm();
+        _idle.Tick += (_, _) =>
+        {
+            if (!Password.IsEnabled) return; // mot de passe en cours de vérification, ou extinction
+            SetCurtain(true);
+            CurtainChanged?.Invoke(true);
+        };
+        if (update) { BuildSpinner(); Curtain.Visibility = Visibility.Visible; }
         Tick();
         _clock.Start();
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place); // WPF vient de redimensionner la fenêtre : la remettre au rectangle de l'écran
         Loaded += (_, _) => { Place(); Wander(); };
         if (main) Activated += (_, _) => Password.Focus();
-        Closed += (_, _) => { _clock.Stop(); _confirm.Stop(); };
+        Closed += (_, _) => { _clock.Stop(); _confirm.Stop(); _idle.Stop(); };
     }
 
     private static double Scale => Math.Max(1, System.Windows.Forms.Screen.PrimaryScreen is { } p ? p.Bounds.Width / SystemParameters.PrimaryScreenWidth : 1);
@@ -105,6 +124,83 @@ public partial class ShieldWindow : Window
         var time = now.ToString("HH:mm", French);
         if (Clock.Text != time) Clock.Text = time;
         Date.Text = now.ToString("dddd d MMMM", French);
+        if (_update) UpdatePercent.Text = $"{UpdateProgress}\u00A0% effectué";
+    }
+
+    // ---------------------------------------------------------------- apparence de mise à jour
+
+    private static readonly long UpdateSince = Environment.TickCount64;
+    private static readonly int UpdateFirst = Random.Shared.Next(9, 34);
+
+    /// <summary>Avance d'un point toutes les 45 secondes environ, sans jamais finir. Le même sur tous les écrans.</summary>
+    private static int UpdateProgress => (int)Math.Min(97, UpdateFirst + (Environment.TickCount64 - UpdateSince) / 45_000);
+
+    public bool CurtainShown => Curtain.Visibility == Visibility.Visible;
+
+    /// <summary>Affiche ou retire l'apparence de mise à jour, sans prévenir les autres écrans.</summary>
+    public void SetCurtain(bool shown)
+    {
+        if (!_update || shown == CurtainShown) return;
+        Curtain.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        if (_role != ShieldRole.Main) return;
+        if (shown)
+        {
+            _idle.Stop();
+            Password.Clear(); // un mot de passe à moitié tapé ne reste pas derrière
+            ShowNote(null);
+            Disarm();
+        }
+        else
+        {
+            _idle.Start();
+            Password.Focus();
+        }
+    }
+
+    private void Lift()
+    {
+        if (!CurtainShown || _role == ShieldRole.Cover) return;
+        SetCurtain(false);
+        CurtainChanged?.Invoke(false);
+    }
+
+    private void OnCurtainClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        Lift();
+    }
+
+    private void StillHere() { if (_idle.IsEnabled) { _idle.Stop(); _idle.Start(); } }
+    protected override void OnPreviewMouseDown(MouseButtonEventArgs e) { StillHere(); base.OnPreviewMouseDown(e); }
+    protected override void OnPreviewMouseMove(MouseEventArgs e) { StillHere(); base.OnPreviewMouseMove(e); }
+
+    /// <summary>Le cercle de points de Windows 11 : chaque point part un peu après le précédent, accélère, ralentit, puis disparaît.</summary>
+    private void BuildSpinner()
+    {
+        const double size = 48, dot = 5.5;
+        var period = TimeSpan.FromSeconds(3.3);
+        for (var i = 0; i < 6; i++)
+        {
+            var turn = new RotateTransform(0, dot / 2, size / 2);
+            var point = new Ellipse { Width = dot, Height = dot, Fill = Brushes.White, RenderTransform = turn };
+            Canvas.SetLeft(point, (size - dot) / 2);
+            Spinner.Children.Add(point);
+            if (!Animated.Enabled) { turn.Angle = -i * 24; continue; } // animations désactivées dans Windows : points immobiles
+            point.Opacity = 0;
+            var begin = TimeSpan.FromSeconds(i * 0.16);
+            var angle = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
+            static KeyTime At(double s) => KeyTime.FromTimeSpan(TimeSpan.FromSeconds(s));
+            angle.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, At(0)));
+            angle.KeyFrames.Add(new EasingDoubleKeyFrame(165, At(0.5), new CubicEase { EasingMode = EasingMode.EaseOut }));
+            angle.KeyFrames.Add(new LinearDoubleKeyFrame(300, At(1.4)));
+            angle.KeyFrames.Add(new EasingDoubleKeyFrame(525, At(1.95), new CubicEase { EasingMode = EasingMode.EaseInOut }));
+            angle.KeyFrames.Add(new EasingDoubleKeyFrame(700, At(2.5), new CubicEase { EasingMode = EasingMode.EaseOut }));
+            var opacity = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
+            opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame(1, At(0)));
+            opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, At(2.5)));
+            turn.BeginAnimation(RotateTransform.AngleProperty, angle);
+            point.BeginAnimation(OpacityProperty, opacity);
+        }
     }
 
     /// <summary>L'image reste affichée des heures : elle se déplace lentement, pour ne pas marquer les écrans.</summary>
@@ -184,6 +280,14 @@ public partial class ShieldWindow : Window
     /// <summary>Une touche maintenue répète son appui : elle confirmerait toute seule l'extinction.</summary>
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
+        StillHere();
+        if (CurtainShown && e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin or Key.System or Key.CapsLock or Key.NumLock))
+        {
+            // Comme le rideau de Windows : Entrée ou Espace ne font que l'ouvrir ; un caractère, lui, va déjà dans le mot de passe.
+            var only = e.Key is Key.Enter or Key.Space;
+            Lift();
+            if (only) { e.Handled = true; return; }
+        }
         var commands = e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space;
         e.Handled = e.IsRepeat && commands && !Password.IsKeyboardFocusWithin;
         // Après un clic sur un bouton, taper écrit quand même dans le champ. Tab et les flèches servent à passer d'un bouton à l'autre.

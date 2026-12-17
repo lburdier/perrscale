@@ -345,7 +345,7 @@ public sealed class RemoteSession : IAsyncDisposable
     public Task TypeTextAsync(string text) => SendAsync(MessageType.TypeText, Encoding.UTF8.GetBytes(text));
     public Task SendClipboardAsync(ClipboardContent c) => SendAsync(MessageType.Clipboard, c.Write(), Lane.Bulk);
     public Task PowerAsync(PowerAction action) => SendAsync(MessageType.PowerRequest, Json.Write(new PowerRequest(action)));
-    public Task ShieldAsync(bool on) => SendAsync(MessageType.Shield, Json.Write(new ShieldRequest(on)));
+    public Task ShieldAsync(bool on, ShieldStyle style = ShieldStyle.Default) => SendAsync(MessageType.Shield, Json.Write(new ShieldRequest(on) { Style = style }));
     public Task WatchInputAsync(bool on) => SendAsync(MessageType.ShieldWatch, Json.Write(new ShieldWatchRequest(on)));
     public Task UnlockAsync(string secret) => SendAsync(MessageType.Unlock, Json.Write(new UnlockRequest(secret)));
     /// <summary>Demande, ou arrête, l'envoi d'un relevé des performances par seconde. Sans effet sur un hôte 1.0.5 ou antérieur.</summary>

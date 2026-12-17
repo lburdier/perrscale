@@ -20,7 +20,7 @@ Pour accéder à un PC sans personne devant : **accès et sécurité**, activez 
 |---|---|
 | Écran | Temps réel, un onglet par écran distant ou tous à la fois, qualité adaptée au débit, latence affichée |
 | Commande | Clavier, souris, touches Windows, presse-papiers, transfert de fichiers et de dossiers, alimentation |
-| Verrou | Écran de verrouillage sur tous les écrans du PC contrôlé, sans fermer la session ; fond au choix ; garde automatique |
+| Verrou | Écran de verrouillage sur tous les écrans du PC contrôlé, sans fermer la session ; fond au choix, ou faux écran de mise à jour de Windows ; garde automatique, et liste des PC sous garde |
 | Activité sur place | Dit quand le clavier ou la souris branchés au PC ont servi, et lesquels |
 | Moniteurs | Dit si chaque écran du PC distant est allumé, en veille ou éteint, et prévient quand cela change |
 | Réseau | Connexion directe entre réseaux différents, sinon relais ; reconnexion automatique |
@@ -63,7 +63,9 @@ Certaines choses sont interdites par Windows à un programme ordinaire. Elles ex
 
 Vous voyez le même écran à distance : levez le verrou pour travailler. Le fond est celui de Windows, ou une image de votre choix.
 
-**Garde.** Activez **garde** dans la barre de contrôle, ou sur l'accueil du PC à protéger : le verrou s'affiche dès que quelqu'un touche le clavier ou la souris branchés à ce PC. Les commandes envoyées à distance ne comptent pas. La garde reste active quand vous levez le verrou à distance ou vous déconnectez. Elle s'arrête quand vous la désactivez, quand un mot de passe PerrScale ou Windows est saisi sur place, ou quand PerrScale se ferme.
+**Écran de mise à jour.** Le bouton **verrou** propose aussi un écran de mise à jour de Windows 11 (« Mise à jour en cours… Ne mettez pas votre ordinateur hors tension »). C'est le même verrou, déguisé : un clic ou une touche fait apparaître l'écran de verrouillage et son mot de passe, qui revient à la mise à jour après une minute sans activité. Sur le PC lui-même, **accueil > écran de verrouillage > afficher un écran de mise à jour** l'utilise par défaut, garde comprise.
+
+**Garde.** Activez **garde** dans la barre de contrôle, ou sur l'accueil du PC à protéger : le verrou s'affiche dès que quelqu'un touche le clavier ou la souris branchés à ce PC. Les commandes envoyées à distance ne comptent pas. La garde reste active quand vous levez le verrou à distance ou vous déconnectez. Elle s'arrête quand vous la désactivez, quand un mot de passe PerrScale ou Windows est saisi sur place, ou quand PerrScale se ferme. La section **ordinateurs sous garde** de l'accueil liste ceux de vos PC qui sont restés sous garde ou verrouillés par PerrScale, même sans connexion ouverte ; la liste des ordinateurs l'indique aussi. Seuls les PC qui vous comptent parmi leurs appareils de confiance l'annoncent, et il faut que leur PerrScale et votre serveur soient en 1.0.8 ou plus.
 
 **PC en veille.** Aucun logiciel ne tourne sur un PC endormi. Deux solutions : empêcher la mise en veille (accès et sécurité > présence), ou activer le Wake-on-LAN dans le BIOS et la carte réseau. Dans ce second cas, quand vous êtes ailleurs, un autre de vos PC doit envoyer le signal à votre place : il doit être allumé, sur le même réseau que le PC endormi, et vous compter parmi ses appareils de confiance.
 

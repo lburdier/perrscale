@@ -46,6 +46,7 @@ public sealed class SignalingClient : IAsyncDisposable
     private TaskCompletionSource _retryNow = NewSignal();
     private string[] _watched = [], _watchers = [];
     private PresenceState _state = PresenceState.Online;
+    private PresenceGuard _guard;
     private string? _code;
     private bool _serverKnowsCodes;
     private IReadOnlyList<(string, int)> _stun = [];
@@ -64,6 +65,8 @@ public sealed class SignalingClient : IAsyncDisposable
 
     public event Action? ConnectionChanged;
     public event Action<string, PresenceState>? PresenceChanged;
+    /// <summary>Protections d'un ordinateur surveillé, annoncées avec sa présence. Aucune si l'on n'est pas parmi ses appareils de confiance.</summary>
+    public event Action<string, PresenceGuard>? GuardChanged;
     public event Action<SignalMessage>? WakeRequested;
     /// <summary>Un autre ordinateur affiche déjà un code commençant de la même façon : il faut en tirer un nouveau.</summary>
     public event Action? CodeTaken;
@@ -140,6 +143,7 @@ public sealed class SignalingClient : IAsyncDisposable
                 AccessProof = string.IsNullOrEmpty(_server.AccessKey) ? null : SignalProof.Access(_server.AccessKey, challenge.Nonce),
                 AcceptsConnections = _acceptsConnections,
                 State = _state,
+                Guard = _guard,
                 Watchers = _watchers,
                 Code = _code
             }, timeout.Token);
@@ -203,7 +207,10 @@ public sealed class SignalingClient : IAsyncDisposable
     {
         switch (m.Type)
         {
-            case SignalType.Presence when m.Id is not null && m.State is not null: PresenceChanged?.Invoke(m.Id, m.State.Value); break;
+            case SignalType.Presence when m.Id is not null && m.State is not null:
+                PresenceChanged?.Invoke(m.Id, m.State.Value);
+                GuardChanged?.Invoke(m.Id, m.Guard ?? PresenceGuard.None);
+                break;
             case SignalType.Accepted or SignalType.Failed or SignalType.Resolved when m.Request is not null && _requests.TryRemove(m.Request, out var pending): pending.TrySetResult(m); break;
             case SignalType.Incoming when _acceptsConnections: _ = Task.Run(() => AcceptAsync(m)); break;
             case SignalType.Wake: WakeRequested?.Invoke(m); break;
@@ -227,6 +234,13 @@ public sealed class SignalingClient : IAsyncDisposable
         return SendStateAsync();
     }
 
+    /// <summary>Annonce aux appareils de confiance la garde et l'écran de verrouillage PerrScale.</summary>
+    public Task PublishGuardAsync(PresenceGuard guard)
+    {
+        _guard = guard;
+        return SendStateAsync();
+    }
+
     /// <summary>Publie la première moitié du code affiché, ou null quand il n'y en a plus.</summary>
     public Task PublishCodeAsync(string? key)
     {
@@ -234,7 +248,7 @@ public sealed class SignalingClient : IAsyncDisposable
         return SendStateAsync();
     }
 
-    private Task SendStateAsync() => TrySendAsync(new SignalMessage(SignalType.State) { State = _state, Watchers = _watchers, Code = _code });
+    private Task SendStateAsync() => TrySendAsync(new SignalMessage(SignalType.State) { State = _state, Guard = _guard, Watchers = _watchers, Code = _code });
 
     /// <summary>Demande à une machine allumée du même réseau local d'émettre le paquet de réveil.</summary>
     public Task<bool> RequestWakeAsync(string relayDevice, string[] macs)

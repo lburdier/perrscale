@@ -8,6 +8,7 @@ using PerrScale.App.Windows;
 using PerrScale.Core.Monitoring;
 using PerrScale.Core.Protocol;
 using PerrScale.Core.Security;
+using PerrScale.Core.Signaling;
 using PerrScale.Desktop;
 
 namespace PerrScale.App;
@@ -26,6 +27,7 @@ public sealed class ShieldCenter
     private readonly DispatcherTimer _recovery = new() { Interval = TimeSpan.FromSeconds(2) };
     private InputBlock? _block;
     private string? _reason;
+    private bool _update;
     private long _watchFrom = long.MaxValue;
     private int _reacting;
 
@@ -47,7 +49,8 @@ public sealed class ShieldCenter
 
     /// <summary>Affiche ou lève l'écran. Attend son affichage : à appeler hors du fil de l'interface. Renvoie un message en cas d'échec.</summary>
     /// <param name="by">Nom de l'appareil distant qui le demande ; null sur place.</param>
-    public string? Set(bool on, string? by)
+    /// <param name="style">Apparence voulue ; par défaut, celle choisie sur cet ordinateur.</param>
+    public string? Set(bool on, string? by, ShieldStyle style = ShieldStyle.Default)
     {
         if (!on)
         {
@@ -58,10 +61,10 @@ public sealed class ShieldCenter
         if (_shield.IsActive) return null;
         if (!_core.HostConfig.Current.ShieldReady)
         {
-            _core.OnUi(() => AskConsent(by));
+            _core.OnUi(() => AskConsent(by, style: style));
             return $"{Environment.MachineName} n'a pas encore accepté ce mode. Une demande vient de s'afficher sur son écran : dès qu'elle est acceptée, il se verrouille.";
         }
-        return Raise(by is null ? null : $"À la demande de « {by} », depuis un autre ordinateur.");
+        return Raise(by is null ? null : $"À la demande de « {by} », depuis un autre ordinateur.", style switch { ShieldStyle.Lock => false, ShieldStyle.Update => true, _ => _core.Settings.ShieldAsUpdate });
     }
 
     // ---------------------------------------------------------------- garde du clavier et de la souris
@@ -85,7 +88,7 @@ public sealed class ShieldCenter
             return $"{Environment.MachineName} n'a pas encore accepté l'écran de verrouillage. Une demande vient de s'afficher sur son écran : acceptez-la, puis activez de nouveau la garde.";
         }
         Volatile.Write(ref _watchFrom, !on ? long.MaxValue : Environment.TickCount64 + (by is null ? (long)LocalDelay.TotalMilliseconds : 0));
-        _core.OnUi(_core.Notify);
+        _core.OnUi(() => { Publish(); _core.Notify(); });
         return null;
     }
 
@@ -97,10 +100,11 @@ public sealed class ShieldCenter
             try
             {
                 if (_shield.IsActive || !Watching || ScreenShield.InputDesktopName() != "Default") return;
+                _update = _core.Settings.ShieldAsUpdate;
                 Cover(); // tout de suite : l'écran de verrouillage, lui, met jusqu'à quelques secondes à démarrer
                 var what = kind == InputKind.Keyboard ? "le clavier" : "la souris";
                 _core.Audit.Write("Garde déclenchée", detail: $"quelqu'un a utilisé {what}" + (device is null ? "" : $" ({device})"));
-                if (await Task.Run(() => Raise($"Verrouillée automatiquement : quelqu'un a utilisé {what} de cet ordinateur.")) is null) return;
+                if (await Task.Run(() => Raise($"Verrouillée automatiquement : quelqu'un a utilisé {what} de cet ordinateur.", _update)) is null) return;
                 // L'écran n'a pas pu s'afficher : verrouiller par Windows plutôt que de rendre la session.
                 _shield.LockWindows();
                 _recovery.Start();
@@ -114,7 +118,7 @@ public sealed class ShieldCenter
     /// être enfermé dehors par un contrôleur distant.
     /// </summary>
     /// <param name="andLock">Verrouille dès l'accord donné, si la demande vient d'un autre ordinateur.</param>
-    public void AskConsent(string? by, bool andLock = true)
+    public void AskConsent(string? by, bool andLock = true, ShieldStyle style = ShieldStyle.Default)
     {
         if (_consent is { } open) { Ui.BringToFront(open); return; }
         _consent = new ShieldConsentWindow(_core, by, andLock);
@@ -124,7 +128,7 @@ public sealed class ShieldCenter
             _consent = null;
             if (!accepted) return;
             _core.Audit.Write("Écran de verrouillage PerrScale accepté par cet ordinateur", detail: by is null ? null : $"demandé par {by}");
-            if (by is not null && andLock) await Task.Run(() => Set(true, by));
+            if (by is not null && andLock) await Task.Run(() => Set(true, by, style));
         };
         Ui.BringToFront(_consent);
     }
@@ -149,16 +153,17 @@ public sealed class ShieldCenter
     }
 
     /// <param name="reason">Phrase affichée sur l'écran ; null pour un verrouillage demandé sur place.</param>
-    private string? Raise(string? reason)
+    private string? Raise(string? reason, bool update)
     {
-        var error = _shield.Raise(_reason = reason, ShieldLook.Background(_core.Paths));
+        var error = _shield.Raise(_reason = reason, ShieldLook.Background(_core.Paths), _update = update);
         _core.OnUi(() =>
         {
             Error = error;
             if (error is null)
             {
                 if (_shield.IsActive) Cover(); // déjà terminé : un cache posé maintenant ne serait plus jamais retiré
-                _core.Audit.Write("Écran de verrouillage PerrScale affiché", detail: reason ?? "demandé sur place");
+                Publish();
+                _core.Audit.Write("Écran de verrouillage PerrScale affiché", detail: (reason ?? "demandé sur place") + (update ? " Apparence : mise à jour de Windows." : ""));
             }
             _core.Notify();
         });
@@ -177,7 +182,7 @@ public sealed class ShieldCenter
         _covers.Clear();
         foreach (var screen in Monitors.Enumerate())
         {
-            var cover = new ShieldWindow(screen, ShieldRole.Cover, background: ShieldLook.Background(_core.Paths)) { ShowActivated = false };
+            var cover = new ShieldWindow(screen, ShieldRole.Cover, background: ShieldLook.Background(_core.Paths), update: _update) { ShowActivated = false };
             cover.Show();
             _covers.Add(cover);
         }
@@ -192,8 +197,12 @@ public sealed class ShieldCenter
         _covers.Clear();
     }
 
+    /// <summary>Les appareils de confiance voient, même sans session ouverte, que cet ordinateur est sous garde ou verrouillé.</summary>
+    private void Publish() => _ = _core.Host.SetGuardAsync((Watching ? PresenceGuard.Watching : 0) | (_shield.IsActive ? PresenceGuard.Shielded : 0));
+
     private void OnEnded(ShieldEnd end)
     {
+        Publish();
         if (end == ShieldEnd.Failed)
         {
             // La session vient d'être verrouillée par Windows. Le cache reste posé jusqu'à ce qu'elle soit rouverte.
@@ -217,8 +226,8 @@ public sealed class ShieldCenter
     {
         _recovery.Stop();
         if (_shield.IsActive || _covers.Count == 0 || ScreenShield.InputDesktopName() != "Default") return;
-        var reason = _reason;
-        if (await Task.Run(() => Raise(reason)) is not null && _covers.Count > 0) _recovery.Start();
+        var (reason, update) = (_reason, _update);
+        if (await Task.Run(() => Raise(reason, update)) is not null && _covers.Count > 0) _recovery.Start();
     }
 
     /// <summary>La session Windows vient d'être rouverte : un cache resté après un arrêt anormal n'a plus de raison d'être.</summary>
@@ -234,7 +243,7 @@ public sealed class ShieldCenter
 /// <summary>Le processus de l'écran de verrouillage, lancé par PerrScale sur son bureau séparé.</summary>
 internal static class ShieldScreen
 {
-    /// <param name="args"><c>--shield</c>, numéro du processus PerrScale, identifiant des signaux, puis raison du verrouillage et image de fond en base 64 (ou « - »).</param>
+    /// <param name="args"><c>--shield</c>, numéro du processus PerrScale, identifiant des signaux, raison du verrouillage et image de fond en base 64 (ou « - »), puis « maj » pour l'apparence de mise à jour.</param>
     public static int Run(App app, string[] args)
     {
         // Lancé à la main, il se trouverait sur le bureau habituel : il n'y a rien à y verrouiller de cette façon.
@@ -243,7 +252,7 @@ internal static class ShieldScreen
         {
             try { return text == "-" ? null : Encoding.UTF8.GetString(Convert.FromBase64String(text)); } catch (FormatException) { return null; }
         }
-        var (reason, background) = (Decoded(args[3]), Decoded(args[4]));
+        var (reason, background, update) = (Decoded(args[3]), Decoded(args[4]), args[5] == ScreenShield.UpdateLook);
 
         EventWaitHandle lift, ready;
         Process owner;
@@ -285,7 +294,9 @@ internal static class ShieldScreen
         (string Text, bool Problem)? said = null; // à redire si les fenêtres sont refaites après un changement d'écran
         var busy = false;
 
-        void Say(string text, bool problem = false) { said = (text, problem); Main().Say(text, problem); }
+        var curtain = update; // apparence de mise à jour affichée, sur tous les écrans à la fois
+        void Curtain(bool shown) { curtain = shown; foreach (var w in windows) w.SetCurtain(shown); }
+        void Say(string text, bool problem = false) { said = (text, problem); Main().Say(text, problem); if (problem) Curtain(false); }
         void SetBusy(bool value) { busy = value; Main().SetBusy(value); }
 
         void LockWindows()
@@ -338,13 +349,19 @@ internal static class ShieldScreen
             windows.Clear();
             foreach (var screen in screens.OrderByDescending(s => s.Primary))
             {
-                var w = new ShieldWindow(screen, windows.Count == 0 ? ShieldRole.Main : ShieldRole.Side, reason, background);
+                var w = new ShieldWindow(screen, windows.Count == 0 ? ShieldRole.Main : ShieldRole.Side, reason, background, update);
+                w.CurtainChanged += shown =>
+                {
+                    Curtain(shown);
+                    if (!shown) Main().Activate(); // un clic sur un écran secondaire mène au champ du mot de passe
+                };
                 if (windows.Count == 0) { w.PasswordEntered += SignIn; w.ShutdownRequested += Shutdown; w.LockRequested += LockWindows; w.ContentRendered += (_, _) => Reveal(); }
                 else w.Activated += (_, _) => Main().Activate(); // le clavier reste au champ du mot de passe, où qu'on clique
                 windows.Add(w);
             }
             if (said is { } last) Main().Say(last.Text, last.Problem);
             Main().SetBusy(busy);
+            if (!curtain) foreach (var w in windows) w.SetCurtain(false);
             foreach (var w in windows.AsEnumerable().Reverse()) w.Show(); // l'écran principal en dernier : c'est lui qui reçoit le clavier
             Main().Activate();
             foreach (var w in old) w.Dismiss();

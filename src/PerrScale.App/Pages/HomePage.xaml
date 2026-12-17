@@ -39,6 +39,25 @@
                 </StackPanel>
             </HeaderedContentControl>
 
+            <HeaderedContentControl x:Name="GuardSection" Style="{StaticResource Section}" Header="ordinateurs sous garde" a:Deco.Icon="shield">
+                <StackPanel>
+                    <ItemsControl x:Name="GuardedList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Button DockPanel.Dock="Right" Content="se connecter" Tag="{Binding Id}" Click="OnOpenGuarded" VerticalAlignment="Center" Margin="24,0,0,0"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontSize="16"/>
+                                        <TextBlock Text="{Binding State}" Style="{StaticResource Note}" FontSize="13" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource Note}" FontSize="13" TextWrapping="Wrap" Text="Vus par le serveur, parmi les ordinateurs qui comptent celui-ci comme appareil de confiance. La garde reste active après une déconnexion ; elle s'arrête quand on la désactive, quand un mot de passe est saisi sur place, ou quand PerrScale s'y ferme."/>
+                </StackPanel>
+            </HeaderedContentControl>
+
             <HeaderedContentControl x:Name="UnlockSection" Style="{StaticResource Section}" Header="déverrouillage à distance" a:Deco.Icon="lock">
                 <DockPanel>
                     <Button x:Name="UnlockAction" DockPanel.Dock="Right" Click="OnUnlockAction" VerticalAlignment="Top" Margin="32,0,0,0"/>
@@ -57,6 +76,8 @@
                         <TextBlock x:Name="ShieldError" Foreground="{DynamicResource Bad}" LineHeight="20" Margin="0,8,0,0" Visibility="Collapsed"/>
                         <CheckBox x:Name="WatchInput" Margin="0,16,0,0" Click="OnWatchInput" Content="Garde : verrouiller dès que quelqu'un touche le clavier ou la souris"/>
                         <TextBlock x:Name="WatchInputNote" Style="{StaticResource Note}" FontSize="13" Margin="0,6,0,0"/>
+                        <CheckBox x:Name="ShieldUpdateLook" Margin="0,16,0,0" Click="OnShieldUpdateLook" Content="Afficher un écran de mise à jour de Windows à la place"/>
+                        <TextBlock Style="{StaticResource Note}" FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap" Text="Un clic ou une touche fait apparaître l'écran de verrouillage, qui revient à la mise à jour après une minute sans activité. Vaut aussi pour la garde. Depuis un autre ordinateur, vous choisissez à chaque fois."/>
                         <DockPanel Margin="0,18,0,0">
                             <Border Width="160" Height="90" ClipToBounds="True" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Top">
                                 <Image x:Name="ShieldPreview" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>

@@ -51,6 +51,7 @@ public sealed class HostEngine : IAsyncDisposable
     private KeepAwake? _keepAwake;
     private int _nextSession;
     private PresenceState _state = PresenceState.Online;
+    private PresenceGuard _guard;
 
     public HostEngine(DeviceIdentity identity, HostConfigStore config, AuditLog audit, HostEngineOptions options)
     {
@@ -118,6 +119,7 @@ public sealed class HostEngine : IAsyncDisposable
         signaling.CodeTaken += RegenerateAccessCode;
         _ = signaling.PublishCodeAsync(LookupKey);
         _ = signaling.PublishStateAsync(_state, TrustedIds);
+        if (_guard != PresenceGuard.None) _ = signaling.PublishGuardAsync(_guard);
     }
 
     public void Detach(SignalingClient signaling)
@@ -136,6 +138,16 @@ public sealed class HostEngine : IAsyncDisposable
         SignalingClient[] clients;
         lock (_signaling) clients = [.. _signaling];
         foreach (var s in clients) await s.PublishStateAsync(state, TrustedIds);
+    }
+
+    /// <summary>Annonce la garde et l'écran de verrouillage PerrScale aux appareils de confiance, par le serveur.</summary>
+    public async Task SetGuardAsync(PresenceGuard guard)
+    {
+        if (guard == _guard) return;
+        _guard = guard;
+        SignalingClient[] clients;
+        lock (_signaling) clients = [.. _signaling];
+        foreach (var s in clients) await s.PublishGuardAsync(guard);
     }
 
     /// <summary>Sert de relais de réveil pour une machine endormie du même réseau, uniquement sur demande signée d'un appareil de confiance.</summary>

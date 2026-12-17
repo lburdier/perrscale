@@ -27,6 +27,7 @@ Pour accéder à un PC sans personne devant : **accès et sécurité**, activez 
 | Ordinateurs | Liste avec état en direct, plusieurs sessions à la fois, appareils de confiance, réveil par le réseau |
 | [Rendu](docs/RENDU.md) | Envoie un projet Blender (ou autre) à un PC, lance le calcul, prépare le lien SwissTransfer du résultat |
 | [Serveur de rendu](docs/RENDU.md#serveur-de-rendu) | Fait calculer une scène Blender par un autre PC et toutes ses cartes graphiques, sans en prendre le contrôle ; seuls les fichiers nouveaux partent, les images reviennent au fil du rendu |
+| [Application Android](mobile/README.md) | Contrôle vos PC depuis un téléphone : état en direct, écran au doigt, clavier, verrou PerrScale et garde, moniteurs, alimentation, réveil |
 | Surveillance | Allumé, en veille ou éteint, autonomie, historique des arrêts sur 30 jours, coupures brutales |
 | [Mises à jour](docs/MISES_A_JOUR.md) | Proposées dans l'application depuis votre dépôt GitHub, signées |
 | [Sécurité](docs/SECURITE.md) | Chiffrement de bout en bout, double authentification, droits, journal, révocation immédiate |

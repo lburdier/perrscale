@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- Sans rien de propre à Windows : l'application Android s'en sert telle quelle. -->
+    <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="3.119.0" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\PerrScale.Core\PerrScale.Core.csproj" />
-    <ProjectReference Include="..\PerrScale.Desktop\PerrScale.Desktop.csproj" />
   </ItemGroup>
 </Project>

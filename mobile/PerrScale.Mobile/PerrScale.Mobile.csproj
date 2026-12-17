@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PerrScale pour Android : contrôle des PC depuis un téléphone. Hors de PerrScale.sln, qui se compile sans les outils Android.
+       Le protocole, le chiffrement et le décodage d'image sont ceux de PerrScale.Core et PerrScale.Client, partagés avec la version PC. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <RootNamespace>PerrScale.Mobile</RootNamespace>
+    <ApplicationTitle>PerrScale</ApplicationTitle>
+    <ApplicationId>fr.lburdier.perrscale</ApplicationId>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <!-- 1.0.10 → 10010 : Android exige un entier qui croît à chaque version. -->
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse($(Version)).Major), 1000000)), $([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse($(Version)).Minor), 1000)), $([System.Version]::Parse($(Version)).Build)))))</ApplicationVersion>
+    <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <!-- Le protocole lit et écrit ses messages JSON par réflexion : ni la publication ni le découpage ne doivent l'éteindre. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Gardés entiers : leurs messages sont des records relus par réflexion. -->
+    <TrimmerRootAssembly Include="PerrScale.Core" RootMode="All" />
+    <TrimmerRootAssembly Include="PerrScale.Client" RootMode="All" />
+  </ItemGroup>
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#0A0A0A" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0A0A0A" BaseSize="128,128" />
+    <MauiFont Include="Resources\Fonts\*.ttf" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="SkiaSharp.Views.Maui.Controls" Version="3.119.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PerrScale.Core\PerrScale.Core.csproj" />
+    <ProjectReference Include="..\..\src\PerrScale.Client\PerrScale.Client.csproj" />
+  </ItemGroup>
+</Project>

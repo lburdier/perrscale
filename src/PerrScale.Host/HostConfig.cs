@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json.Serialization;
 using PerrScale.Core;
 using PerrScale.Core.Protocol;
 using PerrScale.Core.Security;
@@ -31,6 +32,15 @@ public sealed record HostConfig
     public bool AllowEnrollment { get; init; } = true;
     public SessionPermissions DefaultPermissions { get; init; } = SessionPermissions.All;
     public bool KeepAwake { get; init; }
+
+    /// <summary>Cet ordinateur a accepté l'écran de verrouillage PerrScale et le mot de passe qui le lève sur place.</summary>
+    public bool ShieldAccepted { get; init; }
+    /// <summary>Mot de passe propre au verrou, demandé seulement s'il n'y a pas de mot de passe permanent.</summary>
+    public PasswordVerifier? ShieldPassword { get; init; }
+    /// <summary>Ce qui lève le verrou sur place : le mot de passe de l'accès à distance, sinon celui du verrou.</summary>
+    [JsonIgnore] public PasswordVerifier? ShieldVerifier => UnattendedPassword ?? ShieldPassword;
+    [JsonIgnore] public bool ShieldReady => ShieldAccepted && ShieldVerifier is not null;
+
     public TrustedDevice[] Trusted { get; init; } = [];
 
     public TrustedDevice? FindTrusted(byte[] publicKey) => Trusted.FirstOrDefault(t => t.PublicKey.AsSpan().SequenceEqual(publicKey));

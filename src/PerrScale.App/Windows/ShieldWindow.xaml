@@ -1,0 +1,125 @@
+<Window x:Class="PerrScale.App.Windows.ShieldWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PerrScale" Background="#0B1526" Foreground="White" FontFamily="Segoe UI Variable Text, Segoe UI" TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="Manual" Width="640" Height="360">
+    <Window.Resources>
+        <FontFamily x:Key="Glyphs">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+        <FontFamily x:Key="Large">Segoe UI Variable Display, Segoe UI</FontFamily>
+        <Style x:Key="Ring"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+            <Rectangle Margin="-4" RadiusX="11" RadiusY="11" Stroke="White" StrokeThickness="2"/>
+        </ControlTemplate></Setter.Value></Setter></Style>
+        <!-- Tuile translucide à coins ronds, comme les commandes de Windows 11. Tag : le symbole. -->
+        <Style x:Key="Tile" TargetType="Button">
+            <Setter Property="Width" Value="336"/><Setter Property="Height" Value="80"/>
+            <Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#8C1C1C1C"/><Setter Property="BorderBrush" Value="#33FFFFFF"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Ring}"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                <Grid>
+                    <Border CornerRadius="8" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
+                    <Border x:Name="Light" CornerRadius="8" Background="White" Opacity="0"/>
+                    <DockPanel Margin="20,0">
+                        <TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource Glyphs}" FontSize="24" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Grid>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Light" Property="Opacity" Value="0.12"/></Trigger>
+                    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Light" Property="Opacity" Value="0.05"/></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <!-- Champ de l'écran de connexion de Windows 11 : fond sombre, trait clair en bas. -->
+        <Style x:Key="Field" TargetType="PasswordBox">
+            <Setter Property="Foreground" Value="White"/><Setter Property="CaretBrush" Value="White"/><Setter Property="FontSize" Value="15"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="PasswordBox">
+                <Grid>
+                    <Border CornerRadius="5" Background="#B31C1C1C" BorderBrush="#40FFFFFF" BorderThickness="1"/>
+                    <Border x:Name="Underline" Height="2" VerticalAlignment="Bottom" Margin="3,0" CornerRadius="1" Background="#8CFFFFFF"/>
+                    <ScrollViewer x:Name="PART_ContentHost" Margin="12,0,48,0" VerticalAlignment="Center" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                </Grid>
+                <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Underline" Property="Background" Value="#4CC2FF"/></Trigger></ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="Arrow" TargetType="Button">
+            <Setter Property="Foreground" Value="White"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                <Border x:Name="Face" CornerRadius="4" Background="#01FFFFFF"><TextBlock Text="&#xE72A;" FontFamily="{StaticResource Glyphs}" FontSize="14" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#33FFFFFF"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="#33FFFFFF"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="TileTitle" TargetType="TextBlock"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="White"/></Style>
+        <Style x:Key="TileNote" TargetType="TextBlock"><Setter Property="FontSize" Value="12.5"/><Setter Property="Foreground" Value="#D9FFFFFF"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,3,0,0"/></Style>
+    </Window.Resources>
+
+    <Grid>
+        <!-- Fond de secours, si l'image manque ou ne se lit pas. -->
+        <Rectangle><Rectangle.Fill><RadialGradientBrush Center="0.5,1.05" GradientOrigin="0.5,1.05" RadiusX="0.85" RadiusY="1.1">
+            <GradientStop Color="#2B7DE0" Offset="0"/><GradientStop Color="#1B4E9B" Offset="0.4"/><GradientStop Color="#0B1526" Offset="1"/>
+        </RadialGradientBrush></Rectangle.Fill></Rectangle>
+        <Image x:Name="Wallpaper" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <!-- Assombrit l'image derrière les textes : ils restent lisibles sur une photo claire. -->
+        <Rectangle><Rectangle.Fill><LinearGradientBrush EndPoint="0,1">
+            <GradientStop Color="#80000000" Offset="0"/><GradientStop Color="#4D000000" Offset="0.4"/><GradientStop Color="#A6000000" Offset="1"/>
+        </LinearGradientBrush></Rectangle.Fill></Rectangle>
+
+        <!-- Dessiné pour 1280 × 720, puis mis à l'échelle de chaque écran. -->
+        <Viewbox Stretch="Uniform">
+            <Grid Width="1280" Height="720">
+                <Grid Margin="36,30">
+                    <Grid.RenderTransform><TranslateTransform x:Name="DriftShift"/></Grid.RenderTransform>
+
+                    <StackPanel x:Name="ClockPanel" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,6,0,0">
+                        <TextBlock x:Name="Clock" FontFamily="{StaticResource Large}" FontSize="112" FontWeight="SemiBold" HorizontalAlignment="Center" LineHeight="120" LineStackingStrategy="BlockLineHeight" Foreground="White"/>
+                        <TextBlock x:Name="Date" FontFamily="{StaticResource Large}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,2,0,0" Foreground="White"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="MainPanel" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,38">
+                        <Grid Width="84" Height="84">
+                            <Ellipse Fill="#73303030" Stroke="#40FFFFFF" StrokeThickness="1"/>
+                            <TextBlock Text="&#xE77B;" FontFamily="{StaticResource Glyphs}" FontSize="40" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/>
+                            <Ellipse x:Name="Avatar"/>
+                        </Grid>
+                        <TextBlock x:Name="UserName" FontFamily="{StaticResource Large}" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,0" Foreground="White"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+                            <TextBlock Text="&#xE72E;" FontFamily="{StaticResource Glyphs}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="White"/>
+                            <TextBlock Text="Session verrouillée par PerrScale" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="White"/>
+                        </StackPanel>
+                        <TextBlock x:Name="Detail" FontSize="13.5" LineHeight="19" MaxWidth="690" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,4,0,0" Foreground="#E6FFFFFF"/>
+                        <Grid Width="320" Height="40" Margin="0,16,0,0">
+                            <PasswordBox x:Name="Password" Style="{StaticResource Field}" MaxLength="256" KeyDown="OnPasswordKey" PasswordChanged="OnPasswordChanged" ContextMenuOpening="OnNoMenu" InputMethod.IsInputMethodEnabled="False" AutomationProperties.Name="Mot de passe PerrScale"/>
+                            <TextBlock x:Name="Hint" Text="Mot de passe PerrScale" FontSize="15" Foreground="#B3FFFFFF" VerticalAlignment="Center" Margin="14,0,0,0" IsHitTestVisible="False"/>
+                            <Button x:Name="SignInButton" Style="{StaticResource Arrow}" Width="36" Height="32" HorizontalAlignment="Right" Margin="0,0,4,0" Click="OnSignIn" AutomationProperties.Name="Déverrouiller"/>
+                        </Grid>
+                        <TextBlock x:Name="PasswordNote" FontSize="13" MaxWidth="560" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,8,0,20" Foreground="#E6FFFFFF"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Button x:Name="LockButton" Style="{StaticResource Tile}" Tag="&#xE748;" Click="OnLock" Margin="0,0,16,0" AutomationProperties.Name="Verrouiller la session ou changer d'utilisateur">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource TileTitle}" Text="Verrouiller la session"/>
+                                    <TextBlock Style="{StaticResource TileNote}" Text="Pour changer d'utilisateur, ou rouvrir cette session avec son mot de passe."/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ShutdownButton" Style="{StaticResource Tile}" Tag="&#xE7E8;" Click="OnShutdown" AutomationProperties.Name="Éteindre l'ordinateur">
+                                <StackPanel>
+                                    <TextBlock x:Name="ShutdownTitle" Style="{StaticResource TileTitle}" Text="Éteindre l'ordinateur"/>
+                                    <TextBlock x:Name="ShutdownNote" Style="{StaticResource TileNote}" Text="Ferme la session. Le travail non enregistré est perdu."/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Écrans secondaires, et bureau habituel recouvert. -->
+                    <StackPanel x:Name="SidePanel" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,52" Visibility="Collapsed">
+                        <TextBlock Text="&#xE72E;" FontFamily="{StaticResource Glyphs}" FontSize="26" HorizontalAlignment="Center" Foreground="White"/>
+                        <TextBlock Text="Session verrouillée par PerrScale" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,0" Foreground="White"/>
+                        <TextBlock x:Name="SideText" FontSize="14" HorizontalAlignment="Center" Margin="0,6,0,0" Foreground="#E6FFFFFF" Text="Les commandes sont sur l'écran principal."/>
+                    </StackPanel>
+
+                    <TextBlock x:Name="Computer" FontSize="13" VerticalAlignment="Bottom" HorizontalAlignment="Right" Foreground="#CCFFFFFF"/>
+                </Grid>
+            </Grid>
+        </Viewbox>
+    </Grid>
+</Window>

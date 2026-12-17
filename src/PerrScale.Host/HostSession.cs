@@ -259,6 +259,8 @@ internal sealed class HostSession(HostEngine engine, int id, ITransport transpor
         if (m.Type == MessageType.PowerRequest) engine.Audit.Write("Action d'alimentation", PeerId, Info!.PeerName, Json.Read<PowerRequest>(m.Body).Action.ToString());
         if (m.Type == MessageType.RenderLaunch && Json.Read<RenderLaunch>(m.Body) is var launch) engine.Audit.Write("Script de rendu lancé", PeerId, Info!.PeerName, $"{RenderScripts.FileName(launch.Step)} dans {launch.Folder}");
         if (m.Type == MessageType.Unlock) engine.Audit.Write("Déverrouillage demandé", PeerId, Info!.PeerName);
+        if (m.Type == MessageType.ShieldWatch) engine.Audit.Write(Json.Read<ShieldWatchRequest>(m.Body).On ? "Garde du clavier et de la souris demandée" : "Arrêt de la garde du clavier et de la souris demandé", PeerId, Info!.PeerName);
+        if (m.Type == MessageType.Shield) engine.Audit.Write(Json.Read<ShieldRequest>(m.Body).On ? "Écran de verrouillage PerrScale demandé" : "Levée de l'écran de verrouillage PerrScale demandée", PeerId, Info!.PeerName);
         if (m.Type != MessageType.FileRequest) return;
         var r = Json.Read<FileRequest>(m.Body);
         var label = r.Op switch

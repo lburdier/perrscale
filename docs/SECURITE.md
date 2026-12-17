@@ -49,6 +49,19 @@ Windows réserve son écran de connexion aux programmes du système. Quand vous 
 - Elle ne parle qu'à la fenêtre PerrScale qui l'a demandée.
 - Tant qu'elle est active, les mises à jour sont proposées mais ne s'installent pas seules.
 
+## Écran de verrouillage PerrScale
+
+- **Accord.** Le PC contrôlé doit l'avoir accepté sur place, et un mot de passe doit permettre de le lever : personne ne peut être enfermé dehors à distance. L'accord se retire depuis l'accueil. Le droit clavier et souris est nécessaire pour le demander.
+- **Isolement.** L'écran s'affiche sur un bureau Windows séparé, sans Explorateur ni autre programme. Une fois affiché, ce bureau est fermé à tout nouveau programme. Alt+F4, Alt+Tab, la touche Windows et Ctrl+Maj+Échap n'ont pas d'effet.
+- **En cas de problème.** Si l'écran est arrêté de force, si PerrScale se ferme ou si une fenêtre étrangère y résiste, la session est verrouillée par Windows. Un compte Windows sans mot de passe est refusé, car ce repli ne protégerait rien.
+- **Mot de passe.** Seule une empreinte est conservée, chiffrée avec les réglages. Après cinq erreurs, l'attente augmente à chaque essai. Il ne doit pas être celui de Windows.
+- **Limites.** Ctrl+Alt+Suppr appartient à Windows et mène à ses propres choix, dont fermer la session. Le verrou ne protège ni contre un administrateur, ni contre quelqu'un qui démonte ou redémarre le PC sur un autre système. Un programme déjà lancé dans la session continue de tourner.
+- **Garde.** Entre le premier contact et l'affichage du verrou, les écrans sont masqués et les entrées ordinaires bloquées. Pendant ces quelques secondes, Ctrl+Maj+Échap peut encore ouvrir le Gestionnaire des tâches. Si vous vous absentez, affichez le verrou plutôt que de compter sur la garde seule.
+
+## Activité sur place
+
+PerrScale note quand le clavier et la souris physiques servent, et le nom de l'appareil. Il ne relève ni les touches, ni les clics, ni la position. Ces relevés restent en mémoire et disparaissent à la fermeture de PerrScale. Tout appareil connecté qui a le droit de voir l'écran peut les consulter. Les déclenchements de la garde sont, eux, inscrits au journal.
+
 ## Mode rendu
 
 - Seuls les trois scripts de PerrScale peuvent être lancés, dans son propre dossier. Il faut les droits de contrôle **et** d'écriture de fichiers.

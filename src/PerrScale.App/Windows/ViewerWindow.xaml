@@ -58,6 +58,7 @@
                 </StackPanel>
                 <WrapPanel x:Name="Tools" IsEnabled="False">
                     <Button x:Name="UnlockTool" Style="{StaticResource Primary}" Content="déverrouiller" a:Deco.Icon="lock" Click="OnUnlock" Focusable="False" Padding="12,7" Margin="4,0,10,0" Visibility="Collapsed" ToolTip="Saisit votre mot de passe Windows sur l'écran de connexion distant"/>
+                    <Button x:Name="UnshieldTool" Style="{StaticResource Primary}" Content="lever le verrou" a:Deco.Icon="lock" Click="OnShield" Focusable="False" Padding="12,7" Margin="4,0,10,0" Visibility="Collapsed" ToolTip="Retire l'écran de verrouillage PerrScale de cet ordinateur : sa session redevient utilisable"/>
                     <Button x:Name="QualityTool" Style="{StaticResource Tool}" Content="qualité" a:Deco.Icon="bars" Click="OnQuality"/>
                     <Button x:Name="SasTool" Style="{StaticResource Tool}" Content="Ctrl+Alt+Suppr" a:Deco.Icon="keyboard" Click="OnSecureAttention"/>
                     <ToggleButton x:Name="SystemKeys" Style="{StaticResource ToolToggle}" Content="touches Windows" a:Deco.Icon="windows" IsChecked="True" Checked="OnSystemKeys" Unchecked="OnSystemKeys" ToolTip="Envoie la touche Windows et Alt+Tab à l'ordinateur distant"/>
@@ -65,6 +66,9 @@
                     <Button x:Name="RenderTool" Style="{StaticResource Tool}" Content="rendu" a:Deco.Icon="renders" Click="OnRender" ToolTip="Envoie un projet à cet ordinateur pour qu'il en fasse le rendu"/>
                     <Button x:Name="TypeTool" Style="{StaticResource Tool}" Content="frapper le texte copié" a:Deco.Icon="type" Click="OnTypeClipboard" ToolTip="Tape le texte du presse-papiers touche par touche : utile là où coller est impossible, comme l'écran de connexion"/>
                     <Button x:Name="PowerTool" Style="{StaticResource Tool}" Content="alimentation" a:Deco.Icon="power" Click="OnPower"/>
+                    <Button x:Name="ShieldTool" Style="{StaticResource Tool}" Content="verrou" a:Deco.Icon="shield" Click="OnShield" Visibility="Collapsed" ToolTip="Affiche l'écran de verrouillage PerrScale sur cet ordinateur : sa session reste ouverte, personne sur place ne peut s'en servir, et vous le levez d'ici sans mot de passe Windows"/>
+                    <ToggleButton x:Name="WatchTool" Style="{StaticResource ToolToggle}" Content="garde" a:Deco.Icon="eye" Click="OnWatchInput" Visibility="Collapsed" ToolTip="Verrouille l'écran de cet ordinateur dès que quelqu'un touche son clavier ou sa souris. Vos commandes à distance ne comptent pas."/>
+                    <Button x:Name="ActivityTool" Style="{StaticResource Tool}" a:Deco.Icon="cursor" Click="OnActivity" Visibility="Collapsed" ToolTip="Le clavier ou la souris branchés à cet ordinateur ont-ils servi ? Vos propres commandes à distance ne comptent pas."/>
                     <Button x:Name="TrustTool" Style="{StaticResource Tool}" Content="faire confiance" a:Deco.Icon="shield" Click="OnTrust" Visibility="Collapsed" ToolTip="Enregistre cet appareil sur l'ordinateur distant pour ne plus saisir de mot de passe"/>
                 </WrapPanel>
             </DockPanel>

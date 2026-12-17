@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PerrScale.Client;
 using PerrScale.Core.Identity;
+using PerrScale.Core.Monitoring;
 using PerrScale.Core.Protocol;
 using PerrScale.Core.Security;
 using PerrScale.Core.Signaling;
@@ -26,6 +27,10 @@ public partial class ViewerWindow : Window, ICredentialPrompt
     private ClipboardSync? _clipboard;
     private FilesWindow? _files;
     private RenderWindow? _render;
+    private ActivityWindow? _activityWindow;
+    private ActivityReport? _activity;
+    private readonly DispatcherTimer _activityTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private TimeSpan _activityOffset;
     private WriteableBitmap? _bitmap;
     private RemoteImage? _shown;
     private TaskCompletionSource<PasswordAnswer?>? _passwordAnswer;
@@ -34,7 +39,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
     private string? _stickyNotice;
     private bool _menuOpen, _fullScreen, _closed;
     private string? _code;
-    private bool _canUnlock, _unlockOnArrival;
+    private bool _canUnlock, _unlockOnArrival, _shielded;
     private int _unlockAttempt;
     private (string Secret, bool Keep, bool Saved)? _unlocking;
     private WindowState _beforeFullScreen;
@@ -60,6 +65,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         _session.ClipboardReceived += c => _clipboard?.Set(c);
         _session.PowerCompleted += r => Ui(() => { if (!r.Ok) ShowNotice(r.Error ?? "L'action a échoué."); });
         _session.UnlockFailed += error => Ui(() => OnUnlockFailed(error));
+        _session.ShieldCompleted += r => Ui(() => { if (r.Ok) return; ShowNotice(r.Error ?? "L'écran de verrouillage n'a pas répondu."); WatchTool.IsChecked = false; });
         _session.EnrollCompleted += r => Ui(() =>
         {
             ShowNotice(r.Ok ? $"{DisplayName} reconnaîtra désormais cet appareil : plus besoin de mot de passe." : r.Error ?? "L'appareil n'a pas été enregistré.");
@@ -68,6 +74,8 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         _session.StatsUpdated += s => Ui(() => OnStats(s));
 
         core.Health.Watch(_session);
+        _session.ActivityReceived += r => Ui(() => OnActivityReport(r));
+        _activityTimer.Tick += (_, _) => ShowActivity();
 
         Stage.MouseMove += (_, e) => SendMouse(MouseKind.Move, e);
         Stage.MouseDown += (_, e) => { Stage.CaptureMouse(); SendMouse(MouseKind.Button, e, ToButton(e.ChangedButton), true); };
@@ -118,7 +126,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
 
     private void OnState(SessionState state, string? message)
     {
-        if (state != SessionState.Connected) { SetCanUnlock(false); _unlocking = null; }
+        if (state != SessionState.Connected) { SetCanUnlock(false); SetShield(false, false); _unlocking = null; _activityTimer.Stop(); ActivityTool.Visibility = Visibility.Collapsed; }
         Tools.IsEnabled = ScreenTabs.IsEnabled = state == SessionState.Connected;
         StatsArea.Visibility = state == SessionState.Connected ? Visibility.Visible : Visibility.Hidden;
         switch (state)
@@ -136,6 +144,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
             case SessionState.Connected:
                 Overlay.Visibility = Visibility.Collapsed;
                 UpdateKeyboard();
+                _ = _session.WatchActivityAsync();
                 break;
         }
     }
@@ -173,6 +182,8 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         };
         ShowSticky();
         SetCanUnlock(state.CanUnlock && Allows(SessionPermissions.ControlInput));
+        SetShield(state.CanShield && Allows(SessionPermissions.ControlInput), state.Shielded);
+        if (WatchTool.IsChecked != state.ShieldWatching) WatchTool.IsChecked = state.ShieldWatching;
         if (state.Status == DesktopStatus.Normal)
         {
             _unlockOnArrival = false;
@@ -183,6 +194,62 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         }
         else if (_canUnlock && _unlockOnArrival) { _unlockOnArrival = false; Unlock(); }
         else if (_canUnlock && _unlocking is null) ShowNotice($"{DisplayName} est verrouillé. Cliquez sur « déverrouiller », ou tapez votre mot de passe Windows directement.");
+    }
+
+    // ---------------------------------------------------------------- écran de verrouillage PerrScale
+
+    private void SetShield(bool offered, bool shielded)
+    {
+        ShieldTool.Visibility = offered && !shielded ? Visibility.Visible : Visibility.Collapsed;
+        WatchTool.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
+        UnshieldTool.Visibility = offered && shielded ? Visibility.Visible : Visibility.Collapsed;
+        if (offered && shielded && !_shielded) ShowNotice($"L'écran de {DisplayName} est verrouillé par PerrScale : sur place, personne ne peut utiliser sa session. Cliquez sur « lever le verrou » pour y travailler.");
+        _shielded = offered && shielded;
+    }
+
+    private void OnWatchInput(object sender, RoutedEventArgs e)
+    {
+        var on = WatchTool.IsChecked == true;
+        _ = _session.WatchInputAsync(on);
+        if (on) ShowNotice($"Garde activée : si quelqu'un touche le clavier ou la souris de {DisplayName}, son écran se verrouille.");
+    }
+
+    private void OnShield(object sender, RoutedEventArgs e) => _ = _session.ShieldAsync(sender == ShieldTool);
+
+    // ---------------------------------------------------------------- activité sur place
+
+    private void OnActivityReport(ActivityReport report)
+    {
+        // Prévenir quand quelqu'un se met à utiliser l'ordinateur, pas à chaque geste.
+        var known = _activity;
+        _activity = report;
+        _activityOffset = report.Now - DateTimeOffset.Now; // les deux horloges peuvent différer
+        if (known is not null && report.Last is { } last && (known.Last is not { } before || last - before > TimeSpan.FromMinutes(2)) && report.Periods is [.., var period])
+            ShowNotice($"Quelqu'un utilise {(period is { Keyboard: true, Mouse: true } ? "le clavier et la souris" : period.Keyboard ? "le clavier" : "la souris")} de {DisplayName}" + (period.Shielded ? ", alors que son écran est verrouillé." : "."));
+        ActivityTool.Visibility = Visibility.Visible;
+        _activityTimer.Start();
+        ShowActivity();
+    }
+
+    /// <summary>Le dernier relevé, ramené à maintenant.</summary>
+    private ActivityReport? CurrentActivity => _activity is { } a ? a with { Now = DateTimeOffset.Now + _activityOffset } : null;
+
+    private void ShowActivity()
+    {
+        if (CurrentActivity is not { } a) return;
+        var text = a.Last is { } last ? "sur place : " + ActivityFormat.Ago(last, a.Now) : "sur place : personne";
+        if (!text.Equals(ActivityTool.Content)) ActivityTool.Content = text;
+    }
+
+    private void OnActivity(object sender, RoutedEventArgs e)
+    {
+        if (_activityWindow is null)
+        {
+            _activityWindow = new ActivityWindow(DisplayName, () => CurrentActivity) { Owner = this };
+            _activityWindow.Closed += (_, _) => _activityWindow = null;
+            _activityWindow.Show();
+        }
+        PerrScale.App.Ui.BringToFront(_activityWindow);
     }
 
     // ---------------------------------------------------------------- déverrouillage
@@ -488,7 +555,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         var portable = _session.Access?.Host is { ServiceMode: false };
         var warning = portable ? " Sans le service PerrScale, il faudra que quelqu'un y rouvre PerrScale pour vous reconnecter." : "";
         Open(PowerTool,
-            ("Verrouiller", false, () => _ = _session.PowerAsync(PowerAction.Lock)),
+            ("Verrouiller Windows", false, () => _ = _session.PowerAsync(PowerAction.Lock)),
             ("Fermer la session Windows…", false, () => Ask(PowerAction.SignOut, "Fermer la session", "Les programmes ouverts seront fermés." + warning)),
             ("Mettre en veille…", false, () => Ask(PowerAction.Sleep, "Mettre en veille", "La connexion s'arrêtera. Pour le réveiller, utilisez « réveiller » dans la liste des ordinateurs.")),
             ("Redémarrer…", false, () => Ask(PowerAction.Restart, "Redémarrer", "Les programmes ouverts seront fermés." + warning)),

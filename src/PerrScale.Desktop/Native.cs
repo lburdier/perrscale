@@ -118,5 +118,5 @@ internal static unsafe class Native
     [DllImport("user32", SetLastError = true)] public static extern bool LockWorkStation();
     [DllImport("powrprof", SetLastError = true)] public static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
     [DllImport("kernel32")] public static extern uint SetThreadExecutionState(uint flags);
-    public const uint ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 0x1;
+    public const uint ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 0x1, ES_DISPLAY_REQUIRED = 0x2;
 }

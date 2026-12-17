@@ -1,0 +1,39 @@
+<Window x:Class="PerrScale.App.Windows.ActivityWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="clr-namespace:PerrScale.App"
+        Style="{StaticResource Shell}" Width="520" Height="620" MinWidth="420" MinHeight="360" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="26,22">
+            <a:TightText Text="activité sur place" Size="34" Tracking="-0.03" Margin="0,0,0,10"/>
+            <TextBlock x:Name="Intro" Style="{StaticResource Note}"/>
+            <Grid Margin="0,22,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" FontSize="13" Text="Clavier"/>
+                    <TextBlock x:Name="KeyboardText" Style="{StaticResource H2}" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Style="{StaticResource Note}" FontSize="13" Text="Souris"/>
+                    <TextBlock x:Name="MouseText" Style="{StaticResource H2}" Margin="0,3,0,0"/>
+                </StackPanel>
+            </Grid>
+            <HeaderedContentControl Style="{StaticResource Section}" Header="périodes d'utilisation" a:Deco.Icon="journal" Margin="0,24,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="NoPeriod" Style="{StaticResource Note}" Text="Personne ne s'en est servi depuis le début du suivi."/>
+                    <ItemsControl x:Name="Periods"><ItemsControl.ItemTemplate><DataTemplate>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding What}" Style="{StaticResource Note}" Margin="16,0,0,0"/>
+                            <TextBlock Text="{Binding When}"/>
+                        </DockPanel>
+                    </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </StackPanel>
+            </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Section}" Header="appareils" a:Deco.Icon="keyboard">
+                <ItemsControl x:Name="Devices"><ItemsControl.ItemTemplate><DataTemplate>
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Used}" Style="{StaticResource Note}" Margin="16,0,0,0"/>
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            </HeaderedContentControl>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

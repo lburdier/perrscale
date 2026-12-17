@@ -20,6 +20,7 @@ public partial class HomePage : UserControl, IDisposable
         Say(TargetHelp);
         _core.Changed += Refresh;
         Refresh();
+        ShowShieldImage();
     }
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
@@ -53,6 +54,22 @@ public partial class HomePage : UserControl, IDisposable
         UnlockAction.Content = _core.Unlock.State switch { UnlockState.On => "désactiver", UnlockState.Refused or UnlockState.Failed => "réessayer", _ => "activer" };
         UnlockAction.IsEnabled = _core.Unlock.State != UnlockState.Asking;
 
+        ShieldSection.Visibility = Show(_core.CanOfferUnlock);
+        ActivitySection.Visibility = Show(_core.HostsConnections);
+        var shield = _core.HostConfig.Current;
+        ShieldText.Text = !shield.ShieldReady
+            ? "Protège la session ouverte sans la fermer, sur tous les écrans. Un ordinateur qui contrôle celui-ci ne peut l'afficher que si vous avez d'abord accepté ce mode ici, avec le mot de passe qui le lève."
+            : "Accepté. Protège la session ouverte sans la fermer, sur tous les écrans. Il se lève à distance, ou ici avec " + (shield.UnattendedPassword is null ? "le mot de passe que vous avez choisi pour lui." : "le mot de passe permanent de l'accès à distance.");
+        ShieldAction.Content = shield.ShieldReady ? "verrouiller maintenant" : "accepter ce mode…";
+        ShieldRefuse.Visibility = Show(shield.ShieldReady);
+        WatchInput.Visibility = WatchInputNote.Visibility = Show(shield.ShieldReady);
+        WatchInput.IsChecked = _core.Shield.Watching;
+        WatchInputNote.Text = _core.Shield.Watching
+            ? "Active. Vous avez 10 secondes pour vous éloigner après l'avoir cochée ici. Le mot de passe PerrScale ou Windows, saisi sur place, l'arrête."
+            : "Seuls le clavier et la souris branchés à cet ordinateur la déclenchent, pas les commandes reçues à distance. Elle s'arrête avec PerrScale.";
+        ShieldError.Text = _core.Shield.Error ?? "";
+        ShieldError.Visibility = Show(_core.Shield.Error is not null);
+
         var sessions = _core.Host.Sessions;
         SessionItems.ItemsSource = sessions.Select(s => new
         {
@@ -75,6 +92,45 @@ public partial class HomePage : UserControl, IDisposable
     }
 
     private void OnUnlockAction(object sender, RoutedEventArgs e) => _core.SetUnlockWithoutService(_core.Unlock.State != UnlockState.On);
+
+    private async void OnShieldAction(object sender, RoutedEventArgs e)
+    {
+        if (!_core.HostConfig.Current.ShieldReady) { _core.Shield.AskConsent(null); return; }
+        ShieldAction.IsEnabled = false;
+        await Task.Run(() => _core.Shield.Set(true, null)); // attend l'affichage de l'écran
+        ShieldAction.IsEnabled = true;
+    }
+
+    private void OnActivity(object sender, RoutedEventArgs e) =>
+        new Windows.ActivityWindow(_core.Settings.DeviceName, () => Desktop.ActivityWatch.Shared.Report()) { Owner = Window.GetWindow(this) }.Show();
+
+    private void OnWatchInput(object sender, RoutedEventArgs e)
+    {
+        if (_core.Shield.Watch(WatchInput.IsChecked == true, null) is not { } refusal) return;
+        WatchInput.IsChecked = false;
+        WatchInputNote.Text = refusal;
+    }
+
+    private void OnShieldRefuse(object sender, RoutedEventArgs e) => _core.Shield.Refuse();
+
+    private void ShowShieldImage()
+    {
+        var custom = ShieldLook.HasCustom(_core.Paths);
+        ShieldPreview.Source = ShieldLook.Load(ShieldLook.Background(_core.Paths), 320);
+        ShieldBackgroundText.Text = custom ? "Fond : votre image." : "Fond : celui de votre bureau Windows.";
+        ShieldImageReset.Visibility = Show(custom);
+    }
+
+    private void OnShieldImage(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Fond de l'écran de verrouillage", Filter = "Images|*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.heic;*.tif;*.tiff|Tous les fichiers|*.*" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        var error = ShieldLook.Import(_core.Paths, dialog.FileName);
+        ShowShieldImage();
+        if (error is not null) ShieldBackgroundText.Text = error;
+    }
+
+    private void OnShieldImageReset(object sender, RoutedEventArgs e) { ShieldLook.Reset(_core.Paths); ShowShieldImage(); }
 
     private void OnTargetKey(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) OnConnect(sender, e); }
 

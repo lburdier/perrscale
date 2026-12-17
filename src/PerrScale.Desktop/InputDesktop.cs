@@ -10,11 +10,14 @@ internal sealed class InputDesktop : IDisposable
     private InputDesktop(nint handle, string name) => (_handle, Name) = (handle, name);
 
     public string Name { get; }
-    public bool IsSecure => !Name.Equals("Default", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Bureau de l'écran de verrouillage PerrScale : créé par cette session, il reste ouvert au mode portable.</summary>
+    public bool IsShield => ScreenShield.IsShieldDesktop(Name);
+    public bool IsSecure => !IsShield && !Name.Equals("Default", StringComparison.OrdinalIgnoreCase);
 
     public static InputDesktop? Open()
     {
         var handle = Native.OpenInputDesktop(0, false, Native.DESKTOP_ACCESS);
+        if (handle == 0) handle = ScreenShield.OpenHeld();
         return handle == 0 ? null : new InputDesktop(handle, NameOf(handle));
     }
 

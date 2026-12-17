@@ -20,6 +20,8 @@ Pour accéder à un PC sans personne devant : **accès et sécurité**, activez 
 |---|---|
 | Écran | Temps réel, un onglet par écran distant ou tous à la fois, qualité adaptée au débit, latence affichée |
 | Commande | Clavier, souris, touches Windows, presse-papiers, transfert de fichiers et de dossiers, alimentation |
+| Verrou | Écran de verrouillage sur tous les écrans du PC contrôlé, sans fermer la session ; fond au choix ; garde automatique |
+| Activité sur place | Dit quand le clavier ou la souris branchés au PC ont servi, et lesquels |
 | Réseau | Connexion directe entre réseaux différents, sinon relais ; reconnexion automatique |
 | Ordinateurs | Liste avec état en direct, plusieurs sessions à la fois, appareils de confiance, réveil par le réseau |
 | [Rendu](docs/RENDU.md) | Envoie un projet Blender (ou autre) à un PC, lance le calcul, prépare le lien SwissTransfer du résultat |
@@ -38,6 +40,7 @@ Certaines choses sont interdites par Windows à un programme ordinaire. Elles ex
 | Fenêtres d'un programme lancé en administrateur | vues, mais pas commandées | oui |
 | Demandes d'autorisation (UAC) | non | oui |
 | Session **verrouillée** : voir l'écran et la déverrouiller | oui, si activé (voir plus bas) | oui |
+| Verrou PerrScale, garde et activité sur place | oui | seulement par **code**, PerrScale ouvert |
 | Session **fermée** : s'identifier à l'écran de connexion | non | oui |
 | Connexion par **code** | oui | oui, si PerrScale est ouvert et la session déverrouillée |
 | Ouverture avec Windows | oui, dans les réglages, après l'ouverture de votre session | oui, dès l'allumage du PC |
@@ -51,11 +54,23 @@ Certaines choses sont interdites par Windows à un programme ordinaire. Elles ex
 
 **Déverrouiller un PC.** Le bouton **déverrouiller** apparaît dans la barre de contrôle, et dans la liste des ordinateurs si ce PC vous compte parmi ses appareils de confiance. Saisissez votre mot de passe ou code PIN Windows : PerrScale réveille l'écran et le tape pour vous. Vous pouvez le mémoriser pour déverrouiller ensuite en un clic. PerrScale ne contourne jamais Windows, qui vérifie toujours le mot de passe.
 
+**Verrouiller l'écran sans fermer la session.** Le bouton **verrou** de la barre de contrôle couvre tous les écrans du PC distant ; ses programmes continuent. Ce PC doit l'avoir accepté une fois (**accueil > écran de verrouillage**), avec un mot de passe : celui de l'accès permanent s'il existe, sinon un mot de passe choisi à ce moment-là. Sur place, trois possibilités seulement :
+
+- saisir le mot de passe PerrScale pour reprendre la session ;
+- **verrouiller la session** : Windows affiche son propre écran, où l'on peut aussi changer d'utilisateur ;
+- **éteindre l'ordinateur**, ce qui ferme la session.
+
+Vous voyez le même écran à distance : levez le verrou pour travailler. Le fond est celui de Windows, ou une image de votre choix.
+
+**Garde.** Activez **garde** dans la barre de contrôle, ou sur l'accueil du PC à protéger : le verrou s'affiche dès que quelqu'un touche le clavier ou la souris branchés à ce PC. Les commandes envoyées à distance ne comptent pas. La garde reste active quand vous levez le verrou à distance ou vous déconnectez. Elle s'arrête quand vous la désactivez, quand un mot de passe PerrScale ou Windows est saisi sur place, ou quand PerrScale se ferme.
+
 **PC en veille.** Aucun logiciel ne tourne sur un PC endormi. Deux solutions : empêcher la mise en veille (accès et sécurité > présence), ou activer le Wake-on-LAN dans le BIOS et la carte réseau. Dans ce second cas, quand vous êtes ailleurs, un autre de vos PC doit envoyer le signal à votre place : il doit être allumé, sur le même réseau que le PC endormi, et vous compter parmi ses appareils de confiance.
 
 ## Limites connues
 
 - Pas de son, ni d'impression à distance.
+- Le verrou PerrScale exige un compte Windows protégé par un mot de passe. Ctrl+Alt+Suppr reste toujours à Windows.
+- Au déclenchement de la garde, les écrans sont masqués aussitôt, mais le verrou complet met jusqu'à quelques secondes à s'afficher.
 - L'image est compressée en JPEG par zones : nette et légère pour le bureau, moins efficace qu'un codec vidéo pour un film ou un jeu.
 - L'exécutable n'a pas de certificat d'éditeur : SmartScreen peut afficher un avertissement au premier lancement.
 - 186 Mo sur le disque, car .NET est inclus et non compressé. Compressé, il occupait deux fois plus de mémoire. Comptez 200 à 250 Mo de mémoire, session ouverte comprise.

@@ -90,7 +90,7 @@ public sealed class LockScreenLink : IAsyncDisposable
         try { await pipe.WriteAsync(f); } catch (IOException) { }
     }
 
-    public IDesktopSession CreateSession(SessionContext context) => CreateSession(context, send => new DesktopSession(send));
+    public IDesktopSession CreateSession(SessionContext context, DesktopSessionOptions? options = null) => CreateSession(context, send => new DesktopSession(send, options));
     internal IDesktopSession CreateSession(SessionContext context, Func<SendMessage, IDesktopSession> local) => new Session(this, context, local);
 
     public async ValueTask DisposeAsync()

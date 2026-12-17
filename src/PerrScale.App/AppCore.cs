@@ -101,7 +101,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
         Identity = LoadIdentity(paths);
         Audit = new AuditLog(paths.Audit);
         HostConfig = new HostConfigStore(paths.HostConfig, new DpapiProtector(false));
-        Host = new HostEngine(Identity, HostConfig, Audit, new HostEngineOptions { Approval = this, DesktopFactory = c => Unlock!.Link.CreateSession(c) });
+        Host = new HostEngine(Identity, HostConfig, Audit, new HostEngineOptions { Approval = this, DesktopFactory = c => Unlock!.Link.CreateSession(c, new Desktop.DesktopSessionOptions { Shield = on => Shield!.Set(on, c.PeerName), WatchInput = on => Shield!.Watch(on, c.PeerName), WatchingInput = () => Shield!.Watching }) });
         Host.SessionsChanged += () => OnUi(() => { _banner.Show([.. Host.Sessions.Select(s => s.PeerName)]); Changed?.Invoke(); });
         Host.AccessCodeChanged += () => OnUi(() => Changed?.Invoke());
         HostConfig.Changed += _ => OnUi(() => Changed?.Invoke());
@@ -109,6 +109,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
         Health = new HealthCenter(paths);
         Updates = new UpdateCenter(this);
         Unlock = new UnlockCenter(this);
+        Shield = new ShieldCenter(this);
         Autostart = new Autostart(paths == AppPaths.Resolve(null) ? null : paths.Directory);
         _banner.DisconnectRequested += () => _ = Host.DisconnectAllAsync("Déconnecté par la personne devant l'ordinateur.");
     }
@@ -135,6 +136,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
     public HealthCenter Health { get; }
     public UpdateCenter Updates { get; }
     public UnlockCenter Unlock { get; }
+    public ShieldCenter Shield { get; }
     public Autostart Autostart { get; }
 
     /// <summary>
@@ -272,7 +274,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
     private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
     {
         if (e.Reason is SessionSwitchReason.SessionLock) _ = Host.SetStateAsync(PresenceState.Locked);
-        if (e.Reason is SessionSwitchReason.SessionUnlock) _ = Host.SetStateAsync(PresenceState.Online);
+        if (e.Reason is SessionSwitchReason.SessionUnlock) { _ = Host.SetStateAsync(PresenceState.Online); Shield.OnWindowsUnlocked(); }
     }
 
     private void OnPowerMode(object sender, PowerModeChangedEventArgs e)

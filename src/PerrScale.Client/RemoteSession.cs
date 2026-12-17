@@ -72,9 +72,12 @@ public sealed class RemoteSession : IAsyncDisposable
     public event Action<ClipboardContent>? ClipboardReceived;
     public event Action<PowerResult>? PowerCompleted;
     public event Action<string>? UnlockFailed;
+    public event Action<ShieldResult>? ShieldCompleted;
     public event Action<EnrollResult>? EnrollCompleted;
     public event Action<RenderLaunched>? RenderLaunched;
     public event Action<HealthReport>? HealthReceived;
+    public event Action<PerfSample>? PerfReceived;
+    public event Action<ActivityReport>? ActivityReceived;
     public event Action<SessionStats>? StatsUpdated;
 
     /// <summary>Affiche l'image ; l'accusé de réception part quand la tâche se termine, ce qui règle la cadence de l'hôte.</summary>
@@ -198,7 +201,10 @@ public sealed class RemoteSession : IAsyncDisposable
             case MessageType.Clipboard: ClipboardReceived?.Invoke(ClipboardContent.Read(m.Body)); break;
             case MessageType.UnlockFailed: UnlockFailed?.Invoke(Json.Read<UnlockFailed>(m.Body).Error); break;
             case MessageType.PowerResult: PowerCompleted?.Invoke(Json.Read<PowerResult>(m.Body)); break;
+            case MessageType.ShieldResult: ShieldCompleted?.Invoke(Json.Read<ShieldResult>(m.Body)); break;
             case MessageType.HealthReport: HealthReceived?.Invoke(Json.Read<HealthReport>(m.Body)); break;
+            case MessageType.ActivityReport: ActivityReceived?.Invoke(Json.Read<ActivityReport>(m.Body)); break;
+            case MessageType.PerfReport: PerfReceived?.Invoke(Json.Read<PerfSample>(m.Body)); break;
             case MessageType.RenderLaunched: RenderLaunched?.Invoke(Json.Read<RenderLaunched>(m.Body)); break;
             case MessageType.EnrollResult: EnrollCompleted?.Invoke(Json.Read<EnrollResult>(m.Body)); break;
             case MessageType.FileResponse or MessageType.FileChunk or MessageType.FileAck: files.Handle(m.Type, m.Body); break;
@@ -337,7 +343,13 @@ public sealed class RemoteSession : IAsyncDisposable
     public Task TypeTextAsync(string text) => SendAsync(MessageType.TypeText, Encoding.UTF8.GetBytes(text));
     public Task SendClipboardAsync(ClipboardContent c) => SendAsync(MessageType.Clipboard, c.Write(), Lane.Bulk);
     public Task PowerAsync(PowerAction action) => SendAsync(MessageType.PowerRequest, Json.Write(new PowerRequest(action)));
+    public Task ShieldAsync(bool on) => SendAsync(MessageType.Shield, Json.Write(new ShieldRequest(on)));
+    public Task WatchInputAsync(bool on) => SendAsync(MessageType.ShieldWatch, Json.Write(new ShieldWatchRequest(on)));
     public Task UnlockAsync(string secret) => SendAsync(MessageType.Unlock, Json.Write(new UnlockRequest(secret)));
+    /// <summary>Demande, ou arrête, l'envoi d'un relevé des performances par seconde. Sans effet sur un hôte 1.0.5 ou antérieur.</summary>
+    public Task WatchPerfAsync(bool on) => SendAsync(MessageType.PerfRequest, new byte[] { (byte)(on ? 1 : 0) });
+    /// <summary>Suit l'utilisation du clavier et de la souris physiques. Sans réponse sur un hôte 1.0.5 ou antérieur.</summary>
+    public Task WatchActivityAsync() => SendAsync(MessageType.ActivityRequest, ReadOnlyMemory<byte>.Empty);
     public Task RequestHealthAsync() => SendAsync(MessageType.HealthRequest, ReadOnlyMemory<byte>.Empty);
     public Task LaunchRenderAsync(RenderLaunch launch) => SendAsync(MessageType.RenderLaunch, Json.Write(launch));
     public Task EnrollAsync() => SendAsync(MessageType.EnrollRequest, ReadOnlyMemory<byte>.Empty);

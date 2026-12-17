@@ -29,6 +29,13 @@ public sealed record DesktopSessionOptions
     public bool LockScreenOnly { get; init; }
     public uint FirstFrameId { get; init; }
 
+    /// <summary>Affiche (vrai) ou lève (faux) l'écran de verrouillage PerrScale ; renvoie un message en cas d'échec. Absent en mode service.</summary>
+    public Func<bool, string?>? Shield { get; init; }
+
+    /// <summary>Active ou arrête la garde, qui affiche cet écran au premier contact avec le clavier ou la souris physiques ; renvoie un message en cas de refus.</summary>
+    public Func<bool, string?>? WatchInput { get; init; }
+    public Func<bool>? WatchingInput { get; init; }
+
     /// <summary>Ouvre un script dans une fenêtre visible de l'utilisateur. Le service le lance sous le compte de l'utilisateur, jamais sous SYSTEM.</summary>
     public ScriptLauncher RunScript { get; init; } = ScriptLaunch.Start;
 }
@@ -50,6 +57,8 @@ public sealed class DesktopSession : IDesktopSession
     private volatile bool _stop, _viewChanged;
     private DesktopState? _reported;
     private int _unlocking;
+    private PerfMonitor? _perf;
+    private ActivityMonitor? _activity;
     private uint _frameId;
 
     public DesktopSession(SendMessage send, DesktopSessionOptions? options = null)
@@ -92,8 +101,25 @@ public sealed class DesktopSession : IDesktopSession
             case MessageType.TypeText when body.Length <= 64 * 1024: _input?.TypeText(Encoding.UTF8.GetString(body.Span)); break;
             case MessageType.Clipboard: _clipboard?.Set(ClipboardContent.Read(body.Span)); break;
             case MessageType.Unlock: _ = UnlockAsync(Json.Read<UnlockRequest>(body.Span).Secret); break;
+            case MessageType.Shield when _options.Shield is { } shield:
+                var wanted = Json.Read<ShieldRequest>(body.Span).On;
+                _input?.ReleaseAll();
+                var refusal = await Task.Run(() => shield(wanted)); // attend l'affichage : pas sur le fil de réception
+                await _send(Lane.Control, MessageType.ShieldResult, Json.Write(new ShieldResult(wanted, refusal is null, refusal)));
+                break;
+            case MessageType.ShieldWatch when _options.WatchInput is { } watchInput:
+                if (watchInput(Json.Read<ShieldWatchRequest>(body.Span).On) is { } declined) await _send(Lane.Control, MessageType.ShieldResult, Json.Write(new ShieldResult(true, false, declined)));
+                break;
             case MessageType.PowerRequest: await PowerAsync(Json.Read<PowerRequest>(body.Span).Action); break;
             case MessageType.HealthRequest: _ = Task.Run(ReportHealthAsync); break;
+            case MessageType.PerfRequest:
+                // Un relevé par seconde, seulement tant que le contrôleur garde l'écran des performances ouvert.
+                var watch = body.Length == 1 && body.Span[0] == 1;
+                Interlocked.Exchange(ref _perf, watch ? new PerfMonitor(s => { if (!Post(Lane.Bulk, MessageType.PerfReport, Json.Write(s))) throw new IOException(); }) : null)?.Dispose();
+                break;
+            case MessageType.ActivityRequest:
+                Interlocked.Exchange(ref _activity, new ActivityMonitor(r => { if (!Post(Lane.Bulk, MessageType.ActivityReport, Json.Write(r))) throw new IOException(); }))?.Dispose();
+                break;
             case MessageType.RenderLaunch:
                 var launch = Json.Read<RenderLaunch>(body.Span);
                 var failure = ScriptLaunch.Run(launch, _options);
@@ -167,9 +193,9 @@ public sealed class DesktopSession : IDesktopSession
         catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException) { _stop = true; return false; }
     }
 
-    private void Report(DesktopStatus status, string? message = null)
+    private void Report(DesktopStatus status, string? message = null, bool shielded = false)
     {
-        var state = new DesktopState(status, message, status == DesktopStatus.Locked && WindowsLock.IsActive());
+        var state = new DesktopState(status, message, status == DesktopStatus.Locked && WindowsLock.IsActive()) { CanShield = _options.Shield is not null, Shielded = shielded, ShieldWatching = _options.WatchingInput?.Invoke() == true };
         if (_reported == state) return;
         _reported = state;
         Post(Lane.Control, MessageType.DesktopState, Json.Write(state));
@@ -201,7 +227,7 @@ public sealed class DesktopSession : IDesktopSession
             return;
         }
         Native.SetThreadDpiAwarenessContext(Native.DPI_AWARENESS_PER_MONITOR_V2);
-        Report(desktop.IsSecure ? DesktopStatus.Locked : DesktopStatus.Normal);
+        Report(desktop.IsSecure ? DesktopStatus.Locked : DesktopStatus.Normal, shielded: desktop.IsShield);
         try { CaptureLoop(desktop.Name); }
         catch (CaptureLostException) { Thread.Sleep(150); }
         catch (SharpGen.Runtime.SharpGenException) { Thread.Sleep(150); }
@@ -238,7 +264,7 @@ public sealed class DesktopSession : IDesktopSession
                 nextCheck = now + 250;
                 using var current = InputDesktop.Open();
                 if (current is null || current.Name != desktopName) return;
-                if (current.IsSecure) Report(DesktopStatus.Locked); // demande UAC ou écran de connexion : même bureau, pas les mêmes possibilités
+                Report(current.IsSecure ? DesktopStatus.Locked : DesktopStatus.Normal, shielded: current.IsShield); // envoyé seulement si quelque chose a changé : demande UAC ou écran de connexion, garde
                 if (_options.LockScreenOnly && !WindowsLock.IsActive()) return;
                 if (!Monitors.Enumerate().SequenceEqual(monitors)) return;
             }
@@ -305,6 +331,8 @@ public sealed class DesktopSession : IDesktopSession
         _stop = true;
         _acked.Set();
         if (_supervisor.IsAlive) await Task.Run(() => _supervisor.Join(3000));
+        _perf?.Dispose();
+        _activity?.Dispose();
         _input?.Dispose();
         _clipboard?.Dispose();
         _files.Dispose();

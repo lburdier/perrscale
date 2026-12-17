@@ -18,13 +18,13 @@ public enum MessageType : ushort
 
     Clipboard = 40,
 
-    PowerRequest = 50, PowerResult, Unlock, UnlockFailed,
+    PowerRequest = 50, PowerResult, Unlock, UnlockFailed, Shield, ShieldResult, ShieldWatch,
 
     FileRequest = 60, FileResponse, FileChunk, FileAck,
 
     RenderLaunch = 70, RenderLaunched,
 
-    HealthRequest = 80, HealthReport
+    HealthRequest = 80, HealthReport, PerfRequest, PerfReport, ActivityRequest, ActivityReport
 }
 
 public static class Json
@@ -113,7 +113,15 @@ public sealed record ScreenInfo(MonitorInfo[] Monitors, int Current)
 
 public enum DesktopStatus { Normal, Locked, SecureUnavailable, Switching }
 /// <param name="CanUnlock">Vrai sur l'écran de connexion Windows lui-même (pas sur une demande UAC), quand l'hôte sait y saisir un mot de passe.</param>
-public sealed record DesktopState(DesktopStatus Status, string? Message = null, bool CanUnlock = false);
+public sealed record DesktopState(DesktopStatus Status, string? Message = null, bool CanUnlock = false)
+{
+    /// <summary>L'hôte sait afficher l'écran de verrouillage PerrScale. Absent des versions 1.0.5 et antérieures.</summary>
+    public bool CanShield { get; init; }
+    /// <summary>L'écran de verrouillage PerrScale est affiché : la session reste ouverte, mais personne sur place ne peut s'en servir.</summary>
+    public bool Shielded { get; init; }
+    /// <summary>La garde est active : le premier contact avec le clavier ou la souris physiques affiche l'écran de verrouillage.</summary>
+    public bool ShieldWatching { get; init; }
+}
 
 public enum QualityMode { Auto, Sharp, Fast }
 
@@ -128,6 +136,12 @@ public sealed record PowerResult(PowerAction Action, bool Ok, string? Error = nu
 public sealed record UnlockRequest(string Secret);
 /// <summary>La réussite, elle, se voit au retour du bureau (<see cref="DesktopStatus.Normal"/>).</summary>
 public sealed record UnlockFailed(string Error);
+
+/// <summary>Affiche ou lève l'écran de verrouillage PerrScale, qui protège la session ouverte sans la fermer.</summary>
+public sealed record ShieldRequest(bool On);
+/// <summary>Active ou arrête la garde. Réponse par <see cref="ShieldResult"/> seulement en cas de refus.</summary>
+public sealed record ShieldWatchRequest(bool On);
+public sealed record ShieldResult(bool On, bool Ok, string? Error = null);
 
 // ---------------------------------------------------------------- fichiers
 

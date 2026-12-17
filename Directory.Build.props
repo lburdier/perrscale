@@ -1,6 +1,6 @@
 ﻿<Project>
   <PropertyGroup>
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
     <Product>PerrScale</Product>
     <!-- Mises à jour automatiques : dépôt « compte/nom » et clé publique de signature. Remplis par outils\preparer-depot.ps1. -->
     <DepotGitHub>lburdier/perrscale</DepotGitHub>

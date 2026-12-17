@@ -14,9 +14,13 @@ public sealed record PasswordVerifier(byte[] Salt, int Iterations, byte[] Verifi
 {
     public const int DefaultIterations = 210_000;
 
-    public static PasswordVerifier Create(string password, int iterations = DefaultIterations)
+    public static PasswordVerifier Create(string password, int iterations = DefaultIterations) => Create(password, RandomNumberGenerator.GetBytes(16), iterations);
+
+    /// <summary>Vérifie un mot de passe saisi sur cet ordinateur. À distance, seul l'échange SRP sert : le mot de passe ne circule pas.</summary>
+    public bool Matches(string password) => CryptographicOperations.FixedTimeEquals(Create(password, Salt, Iterations).Verifier, Verifier);
+
+    private static PasswordVerifier Create(string password, byte[] salt, int iterations)
     {
-        var salt = RandomNumberGenerator.GetBytes(16);
         var generator = new Srp6VerifierGenerator();
         generator.Init(Srp.Group, new Sha256Digest());
         var v = generator.GenerateVerifier(salt, Srp.Identity, Srp.Stretch(password, salt, iterations));

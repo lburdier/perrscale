@@ -10,8 +10,8 @@ public static class PermissionGate
 {
     public static bool AllowsIncoming(MessageType type, ReadOnlySpan<byte> body, SessionPermissions granted) => type switch
     {
-        MessageType.ViewSettings or MessageType.FrameAck or MessageType.HealthRequest => granted.HasFlag(SessionPermissions.ViewScreen),
-        MessageType.Mouse or MessageType.Key or MessageType.ReleaseKeys or MessageType.TypeText or MessageType.Unlock => granted.HasFlag(SessionPermissions.ControlInput),
+        MessageType.ViewSettings or MessageType.FrameAck or MessageType.HealthRequest or MessageType.PerfRequest or MessageType.ActivityRequest => granted.HasFlag(SessionPermissions.ViewScreen),
+        MessageType.Mouse or MessageType.Key or MessageType.ReleaseKeys or MessageType.TypeText or MessageType.Unlock or MessageType.Shield or MessageType.ShieldWatch => granted.HasFlag(SessionPermissions.ControlInput),
         MessageType.Clipboard => granted.HasFlag(SessionPermissions.Clipboard),
         MessageType.PowerRequest => Json.Read<PowerRequest>(body).Action == PowerAction.SecureAttention
             ? granted.HasFlag(SessionPermissions.ControlInput)

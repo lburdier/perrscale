@@ -28,18 +28,19 @@ public static class PowerControl
     }
 }
 
-/// <summary>Empêche la mise en veille automatique tant que l'objet existe ; l'écran, lui, peut toujours s'éteindre.</summary>
+/// <summary>Empêche la mise en veille automatique tant que l'objet existe ; l'écran, lui, peut toujours s'éteindre, sauf demande contraire.</summary>
 public sealed class KeepAwake : IDisposable
 {
     private readonly ManualResetEventSlim _stop = new();
     private readonly Thread _thread;
 
-    public KeepAwake()
+    /// <param name="display">Garde aussi l'écran allumé : ni écran de veille ni extinction, qui pourraient verrouiller Windows.</param>
+    public KeepAwake(bool display = false)
     {
         // L'état est attaché au fil d'exécution qui le demande : il lui faut un fil dédié.
         _thread = new Thread(() =>
         {
-            Native.SetThreadExecutionState(Native.ES_CONTINUOUS | Native.ES_SYSTEM_REQUIRED);
+            Native.SetThreadExecutionState(Native.ES_CONTINUOUS | Native.ES_SYSTEM_REQUIRED | (display ? Native.ES_DISPLAY_REQUIRED : 0));
             _stop.Wait();
             Native.SetThreadExecutionState(Native.ES_CONTINUOUS);
         }) { IsBackground = true, Name = "PerrScale anti-veille" };

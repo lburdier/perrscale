@@ -4,6 +4,7 @@ using System.ServiceProcess;
 using System.Text;
 using System.Windows;
 using PerrScale.App.Windows;
+using PerrScale.Desktop;
 using PerrScale.Service;
 
 namespace PerrScale.App;
@@ -36,6 +37,7 @@ public static class Program
 
         var app = new App();
         app.InitializeComponent();
+        if (args is [ScreenShield.Argument, _, _, _, _]) return ShieldScreen.Run(app, args);
         if (Option("--worker") is { } pipe) return RunWorker(app, pipe);
 
         app.DispatcherUnhandledException += (_, e) =>

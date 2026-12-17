@@ -130,16 +130,18 @@ public class RenderServerTests(ITestOutputHelper output)
         File.WriteAllBytes(Path.Combine(lab.Project, "textures", "copie.png"), File.ReadAllBytes(Path.Combine(lab.Project, "textures", "bois é.png")));
 
         var first = await lab.Session.ServeAsync(new(0, ServeOp.Submit, Submit: lab.Job("scène.blend")));
+        if (Blender is null)
+        {
+            // Sans Blender, le PC refuse avant que le moindre fichier parte.
+            Assert.Contains("Blender est introuvable", first.Error);
+            return;
+        }
         Assert.Null(first.Error);
         Assert.Equal(2, first.Missing!.Length); // deux textures identiques : un seul envoi
         var job = lab.Job("scène.blend");
         foreach (var f in job.Files.DistinctBy(f => f.Sha256)) await lab.Session.Files!.UploadAsync(Path.Combine(lab.Project, f.Path), $@"{first.Inbox}\{f.Sha256}", overwrite: true);
-        if (Blender is not null)
-        {
-            Assert.Null((await lab.Session.ServeAsync(new(0, ServeOp.Start, first.Job))).Error);
-            await lab.Client.StopAsync(first.Job!);
-        }
-        else Directory.EnumerateFiles(first.Inbox!).ToList().ForEach(f => File.Move(f, Path.Combine(lab.Cache, Path.GetFileName(f))));
+        Assert.Null((await lab.Session.ServeAsync(new(0, ServeOp.Start, first.Job))).Error);
+        await lab.Client.StopAsync(first.Job!);
 
         // La scène change, les textures non : seule la scène repart.
         File.WriteAllBytes(Path.Combine(lab.Project, "scène.blend"), RandomNumberGenerator.GetBytes(50_000));

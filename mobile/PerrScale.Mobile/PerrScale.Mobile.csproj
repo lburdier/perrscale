@@ -10,7 +10,7 @@
     <ApplicationTitle>PerrScale</ApplicationTitle>
     <ApplicationId>fr.lburdier.perrscale</ApplicationId>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
-    <!-- 1.0.10 → 10010 : Android exige un entier qui croît à chaque version. -->
+    <!-- 1.0.10 → 1000010 : Android exige un entier qui croît à chaque version. -->
     <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse($(Version)).Major), 1000000)), $([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse($(Version)).Minor), 1000)), $([System.Version]::Parse($(Version)).Build)))))</ApplicationVersion>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>

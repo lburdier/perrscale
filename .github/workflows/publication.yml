@@ -9,7 +9,12 @@ permissions:
   contents: write
 
 jobs:
+  android:
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+
   publier:
+    needs: android
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +50,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Signature impossible : le secret CLE_SIGNATURE est-il défini ?' }
           if (($sortie -join ' ') -notmatch [regex]::Escape($attendue)) { throw 'Le secret CLE_SIGNATURE ne correspond pas à CleMiseAJour : les applications refuseraient cette version.' }
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: dist
+
       - name: Publication
         shell: pwsh
         env:
@@ -53,5 +63,5 @@ jobs:
           Compress-Archive dist/serveur/linux-x64/* dist/PerrScale.Server-linux-x64.zip
           Compress-Archive dist/serveur/win-x64/* dist/PerrScale.Server-win-x64.zip
           Compress-Archive dist/licences/* dist/licences.zip
-          gh release create $env:GITHUB_REF_NAME --title "PerrScale $env:VERSION" --generate-notes dist/PerrScale.exe dist/mise-a-jour.json dist/mise-a-jour.sig dist/PerrScale.Server-linux-x64.zip dist/PerrScale.Server-win-x64.zip dist/licences.zip
+          gh release create $env:GITHUB_REF_NAME --title "PerrScale $env:VERSION" --generate-notes dist/PerrScale.exe dist/mise-a-jour.json dist/mise-a-jour.sig dist/PerrScale.Server-linux-x64.zip dist/PerrScale.Server-win-x64.zip dist/licences.zip dist/PerrScale-Android.apk
           if ($LASTEXITCODE -ne 0) { throw 'La publication a échoué.' }

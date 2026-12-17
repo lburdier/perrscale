@@ -6,6 +6,8 @@
     <DepotGitHub>lburdier/perrscale</DepotGitHub>
     <CleMiseAJour>MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEd3RBN3eCyo5S9i0yxGPCsaHA2ZCwwDgV7gTxjNGeQicOYyhQlI8MNIGXMAbXHie3ePf7b6Hvjafog3GDW48SBw==</CleMiseAJour>
     <SiteMiseAJour>https://github.com</SiteMiseAJour>
+    <!-- Empreinte SHA-256 du certificat qui signe l'application Android : la publication refuse un APK signé autrement. -->
+    <EmpreinteCleAndroid>dbbd87aa8ecbf4bcfd98d5c92393203cba020d6889abf81244ef45a8562554e0</EmpreinteCleAndroid>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

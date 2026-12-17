@@ -1,0 +1,66 @@
+# Construit l'application Android signée avec la clé permanente de PerrScale.
+# Appelé par la publication ; se lance aussi à la main (onglet Actions) pour obtenir un APK sans publier de version.
+name: Android
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Outils Android
+        shell: pwsh
+        run: |
+          dotnet workload install maui-android
+          if ($LASTEXITCODE -ne 0) { throw 'Installation de la charge maui-android impossible.' }
+          dotnet build mobile/PerrScale.Mobile -t:InstallAndroidDependencies -f net8.0-android "-p:AndroidSdkDirectory=$env:ANDROID_SDK_ROOT" "-p:JavaSdkDirectory=$env:JAVA_HOME" -p:AcceptAndroidSdkLicenses=True
+          if ($LASTEXITCODE -ne 0) { throw 'Installation du SDK Android impossible.' }
+
+      # Toujours la même clé : un téléphone n'accepte une nouvelle version que si elle est signée comme la précédente.
+      - name: Compilation signée
+        shell: pwsh
+        env:
+          CLE_ANDROID: ${{ secrets.CLE_ANDROID }}
+          MOT_DE_PASSE_CLE_ANDROID: ${{ secrets.MOT_DE_PASSE_CLE_ANDROID }}
+        run: |
+          if (-not $env:CLE_ANDROID -or -not $env:MOT_DE_PASSE_CLE_ANDROID) { throw 'Les secrets CLE_ANDROID et MOT_DE_PASSE_CLE_ANDROID doivent être définis.' }
+          $cle = Join-Path $env:RUNNER_TEMP 'perrscale-android.p12'
+          [IO.File]::WriteAllBytes($cle, [Convert]::FromBase64String($env:CLE_ANDROID))
+          try {
+            dotnet publish mobile/PerrScale.Mobile -f net8.0-android -c Release "-p:AndroidSdkDirectory=$env:ANDROID_SDK_ROOT" "-p:JavaSdkDirectory=$env:JAVA_HOME" `
+              -p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$cle" -p:AndroidSigningKeyAlias=perrscale `
+              -p:AndroidSigningStorePass=env:MOT_DE_PASSE_CLE_ANDROID -p:AndroidSigningKeyPass=env:MOT_DE_PASSE_CLE_ANDROID
+            if ($LASTEXITCODE -ne 0) { throw 'La compilation Android a échoué.' }
+          } finally { Remove-Item $cle -ErrorAction SilentlyContinue }
+
+      - name: Vérifier la signature
+        shell: pwsh
+        run: |
+          $attendue = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.EmpreinteCleAndroid
+          $apk = 'mobile/PerrScale.Mobile/bin/Release/net8.0-android/publish/fr.lburdier.perrscale-Signed.apk'
+          $outils = Get-ChildItem "$env:ANDROID_SDK_ROOT/build-tools" | Where-Object { $v = $null; [version]::TryParse($_.Name, [ref]$v) } | Sort-Object { [version]$_.Name } | Select-Object -Last 1
+          $sortie = & "$($outils.FullName)/apksigner.bat" verify --print-certs $apk
+          if ($LASTEXITCODE -ne 0) { throw "Signature de l'APK invalide." }
+          if (($sortie -join ' ') -notmatch "SHA-256 digest: $attendue") { throw "L'APK n'est pas signé par la clé attendue (EmpreinteCleAndroid) : les téléphones refuseraient la mise à jour." }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $apk dist/PerrScale-Android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/PerrScale-Android.apk
+          if-no-files-found: error

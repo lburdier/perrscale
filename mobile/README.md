@@ -33,3 +33,18 @@ dotnet publish mobile/PerrScale.Mobile -f net8.0-android -c Release -p:AndroidSd
 ```
 
 L'APK signé se trouve dans `mobile/PerrScale.Mobile/bin/Release/net8.0-android/publish/fr.lburdier.perrscale-Signed.apk`. Le projet n'est pas dans `PerrScale.sln` : la version PC se compile sans les outils Android.
+
+## Publication
+
+Chaque version publiée (tag `vX.Y.Z`) joint `PerrScale-Android.apk` à sa release GitHub. Le workflow `.github/workflows/android.yml` le compile ; on peut aussi le lancer à la main depuis l'onglet Actions pour obtenir un APK sans publier.
+
+L'APK publié est toujours signé par la même clé. Android n'installe une nouvelle version par-dessus l'ancienne que si les deux sont signées pareil. La clé est dans les secrets du dépôt `CLE_ANDROID` (le fichier PKCS12 en base64, alias `perrscale`) et `MOT_DE_PASSE_CLE_ANDROID`. Son empreinte SHA-256 est `EmpreinteCleAndroid` dans `Directory.Build.props` : la publication refuse un APK signé par une autre clé.
+
+Un APK compilé avec la commande ci-dessus est signé par la clé de développement de votre PC : il ne s'installe pas par-dessus la version publiée. Pour signer avec la clé de publication :
+
+```powershell
+$env:MOT_DE_PASSE_CLE_ANDROID = '...'
+dotnet publish mobile/PerrScale.Mobile -f net8.0-android -c Release -p:AndroidSdkDirectory=$HOME\Android\Sdk -p:JavaSdkDirectory=$HOME\Android\jdk-17 -p:AndroidKeyStore=true -p:AndroidSigningKeyStore=<chemin>\perrscale-android.p12 -p:AndroidSigningKeyAlias=perrscale -p:AndroidSigningStorePass=env:MOT_DE_PASSE_CLE_ANDROID -p:AndroidSigningKeyPass=env:MOT_DE_PASSE_CLE_ANDROID
+```
+
+Perdre cette clé, c'est ne plus pouvoir mettre l'application à jour : chaque téléphone devrait la désinstaller, et perdre ses réglages, avant d'installer la suivante. Gardez-en une copie hors de ce PC.

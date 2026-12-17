@@ -40,7 +40,9 @@ public static partial class LockScreenHelper
             {
                 using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + service, writable: true)!)
                     key.SetValue("Environment", new[] { "DOTNET_BUNDLE_EXTRACT_BASE_DIR=" + Path.Combine(directory, "runtime") }, RegistryValueKind.MultiString);
-                ServiceInstaller.Start(service);
+                // Sans attendre l'état « démarré » : si PerrScale se ferme aussitôt, le service est déjà arrêté.
+                using var controller = new ServiceController(service);
+                controller.Start();
             }
             finally { ServiceInstaller.Sc("delete", service); } // Windows l'efface dès son arrêt
             while (Exists(service)) Thread.Sleep(1000);

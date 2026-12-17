@@ -335,9 +335,10 @@ public class EndToEndTests(ITestOutputHelper output)
             await Wait.Until(() => signaling.IsConnected, "signalisation");
             var s = lab.Session(new Prompt(lab.Host.AccessCode), signaling, identity);
             s.Start();
+            await Connected(s); // le code change dès qu'il a servi
             sessions.Add(s);
         }
-        foreach (var s in sessions) { await Connected(s); Assert.Equal(SessionState.Connected, s.State); }
+        Assert.All(sessions, s => Assert.Equal(SessionState.Connected, s.State));
         Assert.Equal(3, lab.Host.Sessions.Count);
     }
 

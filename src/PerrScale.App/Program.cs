@@ -29,7 +29,7 @@ public static class Program
             try { LockScreenHelper.Setup(setupPipe, int.Parse(setupOwner)); return 0; }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or System.ServiceProcess.TimeoutException)
             {
-                MessageBox.Show("Le déverrouillage à distance n'a pas pu démarrer. " + e.Message, "PerrScale", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("Le déverrouillage à distance a rencontré un problème. " + e.Message, "PerrScale", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }

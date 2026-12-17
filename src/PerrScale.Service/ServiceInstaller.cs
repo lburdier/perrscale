@@ -132,9 +132,9 @@ public static class ServiceInstaller
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* programme ouvert depuis ce dossier */ }
     }
 
-    internal static void Start(string service = ServicePaths.ServiceName)
+    public static void Start()
     {
-        using var s = new ServiceController(service);
+        using var s = new ServiceController(ServicePaths.ServiceName);
         if (s.Status == ServiceControllerStatus.Running) return;
         s.Start();
         s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(30));

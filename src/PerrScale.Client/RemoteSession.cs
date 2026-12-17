@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -85,6 +86,12 @@ public sealed class RemoteSession : IAsyncDisposable
     /// <summary>Affiche l'image ; l'accusé de réception part quand la tâche se termine, ce qui règle la cadence de l'hôte.</summary>
     public Func<RemoteImage, IReadOnlyList<FrameRect>, Task>? Render { get; set; }
 
+    /// <summary>Faux : session sans écran, pour le serveur de rendu. Les images ne sont pas acquittées, et l'hôte cesse vite d'en envoyer.</summary>
+    public bool Watch { get; init; } = true;
+
+    private readonly ConcurrentDictionary<int, TaskCompletionSource<ServeReply>> _serving = new();
+    private int _serveId;
+
     public void Start() => _loop = Task.Run(RunAsync);
 
     /// <summary>Relance immédiatement une reconnexion en attente.</summary>
@@ -169,7 +176,7 @@ public sealed class RemoteSession : IAsyncDisposable
                 }
                 if (m is null) return null;
                 if (m.Type == MessageType.Goodbye) return Json.Read<Goodbye>(m.Body);
-                if (m.Type == MessageType.VideoFrame) frames.Writer.TryWrite(m.Body);
+                if (m.Type == MessageType.VideoFrame) { if (Watch) frames.Writer.TryWrite(m.Body); }
                 else Dispatch(m, files);
             }
         }
@@ -177,6 +184,7 @@ public sealed class RemoteSession : IAsyncDisposable
         {
             _mux = null;
             Files = null;
+            foreach (var waiting in _serving.Values) waiting.TrySetException(new IOException("La connexion à l'ordinateur a été coupée."));
             files?.Abort();
             session.Cancel();
             await Task.WhenAll(workers);
@@ -210,6 +218,10 @@ public sealed class RemoteSession : IAsyncDisposable
             case MessageType.ActivityReport: ActivityReceived?.Invoke(Json.Read<ActivityReport>(m.Body)); break;
             case MessageType.PerfReport: PerfReceived?.Invoke(Json.Read<PerfSample>(m.Body)); break;
             case MessageType.RenderLaunched: RenderLaunched?.Invoke(Json.Read<RenderLaunched>(m.Body)); break;
+            case MessageType.RenderServed:
+                var served = Json.Read<ServeReply>(m.Body);
+                if (_serving.TryGetValue(served.Id, out var asked)) asked.TrySetResult(served);
+                break;
             case MessageType.EnrollResult: EnrollCompleted?.Invoke(Json.Read<EnrollResult>(m.Body)); break;
             case MessageType.FileResponse or MessageType.FileChunk or MessageType.FileAck: files.Handle(m.Type, m.Body); break;
         }
@@ -361,6 +373,22 @@ public sealed class RemoteSession : IAsyncDisposable
     public Task WatchActivityAsync() => SendAsync(MessageType.ActivityRequest, ReadOnlyMemory<byte>.Empty);
     public Task RequestHealthAsync() => SendAsync(MessageType.HealthRequest, ReadOnlyMemory<byte>.Empty);
     public Task LaunchRenderAsync(RenderLaunch launch) => SendAsync(MessageType.RenderLaunch, Json.Write(launch));
+
+    /// <summary>Une demande au serveur de rendu de l'hôte. Une réponse portant une erreur est rendue telle quelle.</summary>
+    public async Task<ServeReply> ServeAsync(ServeRequest request, CancellationToken ct = default)
+    {
+        var id = Interlocked.Increment(ref _serveId);
+        var answer = new TaskCompletionSource<ServeReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _serving[id] = answer;
+        try
+        {
+            if (_mux is not { } mux) throw new IOException("La connexion à l'ordinateur est coupée.");
+            await mux.SendAsync(Lane.Control, MessageType.RenderServe, Json.Write(request with { Id = id }), ct);
+            using var _ = ct.Register(() => answer.TrySetCanceled(ct));
+            return await answer.Task;
+        }
+        finally { _serving.TryRemove(id, out _); }
+    }
     public Task EnrollAsync() => SendAsync(MessageType.EnrollRequest, ReadOnlyMemory<byte>.Empty);
 
     public Task SetViewAsync(ViewSettings view)

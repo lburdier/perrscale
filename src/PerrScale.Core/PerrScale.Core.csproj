@@ -8,5 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Rendering\perrscale-rendu.ps1" LogicalName="perrscale-rendu.ps1" />
+    <EmbeddedResource Include="Rendering\Serveur\*" LogicalName="serveur.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

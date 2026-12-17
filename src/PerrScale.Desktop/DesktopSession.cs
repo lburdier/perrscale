@@ -47,6 +47,7 @@ public sealed class DesktopSession : IDesktopSession
     private readonly DesktopSessionOptions _options;
     private readonly QualityController _quality = new();
     private readonly FileServer _files;
+    private readonly RenderServer _renderServer;
     private readonly AutoResetEvent _acked = new(false);
     private readonly Thread _supervisor;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -68,6 +69,7 @@ public sealed class DesktopSession : IDesktopSession
         _options = options ?? new DesktopSessionOptions();
         _frameId = _options.FirstFrameId;
         _files = new FileServer(send, _options.FileAccess);
+        _renderServer = new RenderServer(_options);
         _supervisor = new Thread(Supervise) { IsBackground = true, Name = "PerrScale capture" };
     }
 
@@ -133,6 +135,15 @@ public sealed class DesktopSession : IDesktopSession
                 var launch = Json.Read<RenderLaunch>(body.Span);
                 var failure = ScriptLaunch.Run(launch, _options);
                 await _send(Lane.Control, MessageType.RenderLaunched, Json.Write(new RenderLaunched(launch.Folder, failure is null, failure)));
+                break;
+            case MessageType.RenderServe:
+                var serve = Json.Read<ServeRequest>(body.Span);
+                // À part : vérifier les fichiers reçus peut prendre du temps, et le suivi du rendu continue pendant ce temps.
+                _ = Task.Run(async () =>
+                {
+                    var reply = _renderServer.Handle(serve);
+                    try { await _send(Lane.Control, MessageType.RenderServed, Json.Write(reply)); } catch (IOException) { }
+                });
                 break;
             case MessageType.FileRequest or MessageType.FileChunk or MessageType.FileAck: await _files.HandleAsync(type, body); break;
         }

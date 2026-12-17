@@ -2,8 +2,14 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,14,24,24">
             <a:PageHeader Text="Rendus" Icon="renders" Margin="0,0,0,24"/>
+            <HeaderedContentControl Style="{StaticResource Section}" Header="serveur de rendu" a:Deco.Icon="chip">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="rendre une scène…" a:Deco.Icon="play" Click="OnRenderServer" VerticalAlignment="Top" Margin="20,0,0,0"/>
+                    <TextBlock MaxWidth="560" HorizontalAlignment="Left" LineHeight="20" TextWrapping="Wrap" Text="Choisissez une scène Blender et l'ordinateur qui la calcule, avec toutes ses cartes graphiques. Sans prendre son contrôle, sans dépôt en ligne : seuls les fichiers qu'il n'a pas déjà partent, et les images reviennent à côté de la scène."/>
+                </DockPanel>
+            </HeaderedContentControl>
             <HeaderedContentControl x:Name="Empty" Style="{StaticResource Section}" Header="aucun rendu" a:Deco.Icon="renders">
-                <TextBlock MaxWidth="600" HorizontalAlignment="Left" LineHeight="20" Text="Prenez le contrôle d'un ordinateur, puis choisissez « rendu » dans la barre du haut. Votre projet lui est envoyé, il calcule, et le lien du résultat vous attend ici."/>
+                <TextBlock MaxWidth="600" HorizontalAlignment="Left" LineHeight="20" Text="Pour un rendu qui passe par SwissTransfer, ou un autre programme que Blender : prenez le contrôle d'un ordinateur, puis choisissez « rendu » dans la barre du haut. Votre projet lui est envoyé, il calcule, et le lien du résultat vous attend ici."/>
             </HeaderedContentControl>
             <p:RenderList x:Name="List"/>
         </StackPanel>

@@ -12,6 +12,33 @@ Envoyez un projet à un PC distant, laissez-le calculer, récupérez un lien.
 
 Une fois le projet arrivé, le calcul continue même si vous fermez PerrScale. L'état s'actualise à la session suivante.
 
+## Serveur de rendu
+
+Plus simple que le mode rendu, et pour Blender seulement : un autre de vos ordinateurs calcule une scène avec toutes ses cartes graphiques, sans que vous en preniez le contrôle et sans dépôt en ligne.
+
+1. Dans **rendus**, choisissez **rendre une scène…**.
+2. Choisissez l'ordinateur, puis glissez la scène `.blend`.
+3. Choisissez les images (toute l'animation, l'image affichée dans Blender, ou une plage), puis **rendre**.
+
+Les images arrivent au fil du rendu dans `rendu-perrscale`, à côté de la scène, avec un aperçu de la dernière.
+
+**Fichiers envoyés.** Par défaut, tout le dossier de la scène, textures comprises, sauf les sauvegardes `.blend1` et les rendus déjà reçus. Chaque fichier est désigné par son empreinte : le PC garde ceux qu'il a reçus, et au rendu suivant seuls les nouveaux ou les modifiés repartent. Souvent, c'est la scène seule. Si vos textures sont empaquetées dans le `.blend` (Fichier › Données externes › Tout empaqueter), choisissez « la scène seule ». Une texture rangée hors du dossier de la scène n'est pas envoyée.
+
+**Cartes graphiques.** PerrScale demande à Blender les cartes qu'il sait utiliser, dans cet ordre : OptiX, CUDA, HIP, oneAPI. Il lance une instance de Blender par carte. Chacune réserve l'image qu'elle calcule et saute celles des autres : la plus rapide en fait le plus. Sans carte utilisable, le processeur calcule. Une image seule est calculée par toutes les cartes ensemble. Ces réglages ne s'appliquent qu'à Cycles ; Eevee utilise la carte principale.
+
+**Sur le PC qui calcule.** Il faut Blender, cherché comme pour le mode rendu (voir plus bas). Une fenêtre montre l'avancement, et l'on peut y suivre le calcul. Fermer la fenêtre de PerrScale n'arrête pas le rendu, mais les images restent alors sur ce PC. **Arrêter** interrompt toutes les instances.
+
+```
+PerrScale Rendu\
+  cache\                         Fichiers reçus, gardés 60 jours après leur dernier usage
+  serveur\maison-20261217-1830\
+    sortie\                      Images calculées
+    blender-0.txt                Journal de chaque instance de Blender
+    etat.json                    Avancement, lu par PerrScale
+```
+
+Pour un autre logiciel que Blender, ou un résultat partagé par lien, utilisez le mode rendu.
+
 ## SwissTransfer
 
 Le site web de SwissTransfer est protégé contre les robots : un dépôt automatique anonyme n'est pas possible, et PerrScale ne contourne pas cette protection. Il passe par l'accès prévu pour les comptes, avec un jeton :

@@ -70,6 +70,7 @@ PerrScale note quand le clavier et la souris physiques servent, et le nom de l'a
 
 - Seuls les trois scripts de PerrScale peuvent être lancés, dans son propre dossier. Il faut les droits de contrôle **et** d'écriture de fichiers.
 - Un projet peut contenir des scripts (Blender, `.bat`) : n'envoyez et n'acceptez que des projets de confiance.
+- **Serveur de rendu.** Il faut les droits clavier et souris, et fichiers en lecture et en écriture. Tout se passe dans « PerrScale Rendu » de l'utilisateur du PC : les noms de fichiers reçus ne peuvent pas en sortir, et chaque fichier n'entre dans le cache qu'une fois son empreinte SHA-256 vérifiée. Blender tourne sous le compte de l'utilisateur, jamais sous SYSTEM, dans une fenêtre visible. Une scène .blend peut contenir des scripts Python : ne faites calculer que vos propres scènes.
 - Le jeton Infomaniak est chiffré sur votre PC. Pendant un rendu, il passe par la session chiffrée et reste en mémoire sur le PC distant. Un administrateur de ce PC pourrait techniquement le lire : utilisez un jeton limité à SwissTransfer, et révoquez-le en cas de doute.
 
 ## Mises à jour

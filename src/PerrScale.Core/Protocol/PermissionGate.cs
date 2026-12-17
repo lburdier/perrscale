@@ -21,6 +21,8 @@ public static class PermissionGate
         MessageType.FileAck => granted.HasFlag(SessionPermissions.FileRead),
         // Exécuter un script revient à écrire un fichier puis à double-cliquer dessus : il faut les deux droits.
         MessageType.RenderLaunch => granted.HasFlag(SessionPermissions.ControlInput | SessionPermissions.FileWrite),
+        // Le serveur de rendu reçoit des fichiers, lance Blender et renvoie des images : les trois droits.
+        MessageType.RenderServe => granted.HasFlag(SessionPermissions.ControlInput | SessionPermissions.FileWrite | SessionPermissions.FileRead),
         _ => false
     };
 

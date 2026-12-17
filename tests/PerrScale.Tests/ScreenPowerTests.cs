@@ -63,6 +63,15 @@ public class ScreenPowerTests
         Assert.True(PermissionGate.AllowsIncoming(MessageType.ScreenPowerRequest, [], SessionPermissions.ViewScreen));
         Assert.False(PermissionGate.AllowsIncoming(MessageType.ScreenPowerRequest, [], SessionPermissions.ControlInput | SessionPermissions.Clipboard));
     }
+
+    [Fact]
+    public void Eteindre_un_moniteur_exige_le_droit_clavier_et_souris()
+    {
+        var body = Json.Write(new ScreenPowerCommand(@"\\.\DISPLAY1", false));
+        Assert.True(PermissionGate.AllowsIncoming(MessageType.ScreenPowerSet, body, SessionPermissions.ControlInput));
+        Assert.False(PermissionGate.AllowsIncoming(MessageType.ScreenPowerSet, body, SessionPermissions.ViewScreen | SessionPermissions.Power | SessionPermissions.Clipboard));
+        Assert.Equal(new ScreenPowerCommand(null, true), Json.Read<ScreenPowerCommand>(Json.Write(new ScreenPowerCommand(null, true))));
+    }
 }
 
 [Trait("Category", "Bureau")]
@@ -77,5 +86,46 @@ public class ScreenPowerProbeTests(ITestOutputHelper output)
         var report = await first.Task.WaitAsync(TimeSpan.FromSeconds(10));
         foreach (var s in report.Screens) output.WriteLine(s.ToString());
         Assert.Equal(Monitors.Enumerate().Select(m => m.Name), report.Screens.Select(s => s.Name));
+    }
+
+    /// <summary>Seulement « allumer » des moniteurs déjà allumés : l'essai ne change rien à ce que voit la personne devant l'écran.</summary>
+    [Fact]
+    public async Task Rallumer_un_moniteur_allume_passe_par_son_cable()
+    {
+        var report = await Task.Run(() => { using var probe = new ScreenPowerProbe(); return probe.Read(); });
+        var on = report.Screens.Where(s => s.State == ScreenState.On).ToArray();
+        output.WriteLine(string.Join(", ", report.Screens.Select(s => s.ToString())));
+        Assert.Contains("n'existe plus", ScreenPowerProbe.Set(@"\\.\DISPLAY99", true));
+        if (on.Length == 0) { output.WriteLine("aucun moniteur ne répond par son câble ici"); return; }
+
+        var answers = new List<ScreenPowerCommandResult>();
+        await using var session = new DesktopSession((_, type, body) => { if (type == MessageType.ScreenPowerSetResult) lock (answers) answers.Add(Json.Read<ScreenPowerCommandResult>(body.Span)); return default; });
+        await session.HandleAsync(MessageType.ScreenPowerRequest, ReadOnlyMemory<byte>.Empty); // en même temps que la surveillance : les commandes passent par son fil
+        foreach (var s in on) await session.HandleAsync(MessageType.ScreenPowerSet, Json.Write(new ScreenPowerCommand(s.Name, true)));
+        Assert.Equal(on.Length, answers.Count);
+        Assert.All(answers, a => Assert.Null(a.Error));
+    }
+}
+
+[Trait("Category", "Bureau")]
+public class OpenAppsTests(ITestOutputHelper output)
+{
+    [Fact]
+    public async Task Un_programme_ouvert_est_vu_d_ici_comme_depuis_un_autre_bureau()
+    {
+        using var app = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(@"C:\Windows\System32\charmap.exe") { UseShellExecute = false })!;
+        try
+        {
+            static bool Listed(OpenApp[] apps) => apps.Any(a => a.Path.EndsWith(@"\charmap.exe", StringComparison.OrdinalIgnoreCase));
+            OpenApp[] here = [];
+            for (var i = 0; i < 50 && !Listed(here = OpenApps.List(max: 100)); i++) await Task.Delay(100);
+            foreach (var a in here) output.WriteLine($"{a.Name} — {a.Path}");
+            Assert.True(Listed(here));
+            Assert.True(Listed(OpenApps.List("Default", max: 100))); // comme l'écran de verrouillage, depuis son propre bureau
+            Assert.DoesNotContain(here, a => a.Path.EndsWith(@"\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(here.Length, here.Select(a => a.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.True(OpenApps.List(max: 2).Length <= 2);
+        }
+        finally { try { app.Kill(); } catch (InvalidOperationException) { } }
     }
 }

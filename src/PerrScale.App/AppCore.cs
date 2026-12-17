@@ -70,6 +70,8 @@ public sealed record AppSettings
     public bool UnlockWithoutService { get; init; }
     /// <summary>L'écran de verrouillage PerrScale prend l'apparence d'une mise à jour de Windows, sauf si le contrôleur en demande une autre.</summary>
     public bool ShieldAsUpdate { get; init; }
+    /// <summary>Applications ouvertes, tâches et projets montrés sur l'écran de verrouillage.</summary>
+    public ShieldExtras ShieldExtras { get; init; } = new();
     public Core.Rendering.RenderJob[] Renders { get; init; } = [];
 
     public static AppSettings Load(string path)

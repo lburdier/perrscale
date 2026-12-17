@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -35,6 +35,16 @@ public partial class ShieldWindow : Window
     private readonly bool _update;
     private readonly DispatcherTimer _idle = new() { Interval = IdleDelay };
     private long _armedAt;
+    private readonly DispatcherTimer _carousel = new();
+    private ShieldProject[] _projects = [];
+    private System.Windows.Media.Imaging.BitmapSource?[] _projectImages = [];
+    private int _project = -1;
+
+    /// <summary>Programme ouvert, montré par son icône.</summary>
+    public sealed record AppTile(string Name, ImageSource? Icon)
+    {
+        public Visibility Placeholder => Icon is null ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     public event Action<string>? PasswordEntered;
     public event Action? ShutdownRequested;
@@ -85,7 +95,7 @@ public partial class ShieldWindow : Window
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place); // WPF vient de redimensionner la fenêtre : la remettre au rectangle de l'écran
         Loaded += (_, _) => { Place(); Wander(); };
         if (main) Activated += (_, _) => Password.Focus();
-        Closed += (_, _) => { _clock.Stop(); _confirm.Stop(); _idle.Stop(); };
+        Closed += (_, _) => { _clock.Stop(); _confirm.Stop(); _idle.Stop(); _carousel.Stop(); };
     }
 
     private static double Scale => Math.Max(1, System.Windows.Forms.Screen.PrimaryScreen is { } p ? p.Bounds.Width / SystemParameters.PrimaryScreenWidth : 1);
@@ -125,6 +135,90 @@ public partial class ShieldWindow : Window
         if (Clock.Text != time) Clock.Text = time;
         Date.Text = now.ToString("dddd d MMMM", French);
         if (_update) UpdatePercent.Text = $"{UpdateProgress}\u00A0% effectué";
+    }
+
+    // ---------------------------------------------------------------- ajouts
+
+    /// <summary>Tâches à faire et projets qui défilent, si l'utilisateur les a choisis.</summary>
+    public void ShowExtras(ShieldExtras extras)
+    {
+        if (_role == ShieldRole.Cover) return;
+        if (extras is { ShowTasks: true, Tasks.Length: > 0 })
+        {
+            const int shown = 6;
+            var more = extras.Tasks.Length - shown;
+            TasksList.ItemsSource = extras.Tasks.Take(shown).Select((t, i) => new { Index = $"[{i + 1:00}]", Text = t }).ToArray();
+            TasksMore.Text = more > 1 ? $"et {more} autres" : "et 1 autre";
+            TasksMore.Visibility = more > 0 ? Visibility.Visible : Visibility.Collapsed;
+            TasksCard.Visibility = Visibility.Visible;
+        }
+        if (extras is { ShowProjects: true, Projects.Length: > 0 })
+        {
+            _projects = extras.Projects;
+            _projectImages = [.. _projects.Select(p => ShieldLook.Load(p.Image, 760))];
+            _carousel.Interval = TimeSpan.FromSeconds(extras.ProjectSeconds);
+            ProjectDots.Children.Clear();
+            if (_projects.Length > 1)
+                foreach (var _ in _projects)
+                {
+                    var step = new Grid { Height = 2, Margin = new Thickness(0, 0, 6, 0) };
+                    step.Children.Add(new Rectangle { Fill = (Brush)FindResource("Line") });
+                    step.Children.Add(new Rectangle { Fill = (Brush)FindResource("Ink"), RenderTransform = new ScaleTransform(0, 1) });
+                    ProjectDots.Children.Add(step);
+                }
+            ProjectDots.Visibility = _projects.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+            ProjectsCard.Visibility = Visibility.Visible;
+            NextProject(animate: false);
+            if (_projects.Length > 1)
+            {
+                _carousel.Interval = TimeSpan.FromSeconds(extras.ProjectSeconds);
+                _carousel.Tick += (_, _) => NextProject(animate: true);
+                _carousel.Start();
+            }
+        }
+    }
+
+    /// <summary>Icônes des programmes ouverts dans la session, rafraîchies pendant que l'écran est affiché.</summary>
+    public void ShowApps(IReadOnlyList<AppTile> apps)
+    {
+        if (_role == ShieldRole.Cover) return;
+        AppsList.ItemsSource = apps;
+        AppsPanel.Visibility = apps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void NextProject(bool animate)
+    {
+        _project = (_project + 1) % _projects.Length;
+        void Fill()
+        {
+            var (project, image) = (_projects[_project], _projectImages[_project]);
+            ProjectImage.Background = image is null ? null : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+            ProjectImage.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+            ProjectTitle.Text = project.Title;
+            ProjectText.Text = project.Text ?? "";
+            ProjectText.Visibility = project.Text is null ? Visibility.Collapsed : Visibility.Visible;
+            for (var i = 0; i < ProjectDots.Children.Count; i++)
+            {
+                var fill = (ScaleTransform)((Grid)ProjectDots.Children[i]).Children[1].RenderTransform;
+                fill.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                fill.ScaleX = i < _project ? 1 : 0;
+                // Le segment du projet affiché se remplit pendant qu'il reste à l'écran, comme sur le carrousel du site.
+                if (i == _project) fill.BeginAnimation(ScaleTransform.ScaleXProperty, Animated.Enabled ? new DoubleAnimation(0, 1, _carousel.Interval) : new DoubleAnimation(1, TimeSpan.Zero));
+            }
+        }
+        if (!animate || !Animated.Enabled) { Fill(); return; }
+        // Glisse un peu vers la gauche en s'effaçant, puis le suivant arrive de la droite.
+        var outgoing = TimeSpan.FromMilliseconds(320);
+        var leave = new DoubleAnimation(0, outgoing) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+        leave.Completed += (_, _) =>
+        {
+            Fill();
+            var incoming = TimeSpan.FromMilliseconds(520);
+            ProjectFace.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, incoming) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            ProjectSlide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(22, 0, incoming) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        };
+        ProjectSlide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-22, outgoing) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
+        ProjectFace.BeginAnimation(OpacityProperty, leave);
     }
 
     // ---------------------------------------------------------------- apparence de mise à jour
@@ -174,30 +268,41 @@ public partial class ShieldWindow : Window
     protected override void OnPreviewMouseDown(MouseButtonEventArgs e) { StillHere(); base.OnPreviewMouseDown(e); }
     protected override void OnPreviewMouseMove(MouseEventArgs e) { StillHere(); base.OnPreviewMouseMove(e); }
 
-    /// <summary>Le cercle de points de Windows 11 : chaque point part un peu après le précédent, accélère, ralentit, puis disparaît.</summary>
+    /// <summary>
+    /// Les points de chargement de Windows : chacun part en bas à gauche un peu après le précédent, file vers le haut, ralentit en bas,
+    /// repart, fait un second tour, puis tous se rejoignent et s'effacent ensemble avant de recommencer.
+    /// </summary>
     private void BuildSpinner()
     {
-        const double size = 48, dot = 5.5;
-        var period = TimeSpan.FromSeconds(3.3);
-        for (var i = 0; i < 6; i++)
+        const double size = 56, dot = 6.5;
+        const int count = 5;
+        var period = TimeSpan.FromSeconds(5.5);
+        static KeyTime At(double share) => KeyTime.FromPercent(share);
+        var easeOut = new KeySpline(0, 0, 0.58, 1);
+        var easeInOut = new KeySpline(0.42, 0, 0.58, 1);
+        for (var i = 0; i < count; i++)
         {
-            var turn = new RotateTransform(0, dot / 2, size / 2);
+            var turn = new RotateTransform(225, dot / 2, size / 2);
             var point = new Ellipse { Width = dot, Height = dot, Fill = Brushes.White, RenderTransform = turn };
             Canvas.SetLeft(point, (size - dot) / 2);
             Spinner.Children.Add(point);
-            if (!Animated.Enabled) { turn.Angle = -i * 24; continue; } // animations désactivées dans Windows : points immobiles
+            if (!Animated.Enabled) { turn.Angle = 225 + i * 22; continue; } // animations désactivées dans Windows : points immobiles
             point.Opacity = 0;
-            var begin = TimeSpan.FromSeconds(i * 0.16);
+            var begin = TimeSpan.FromMilliseconds(i * 240);
             var angle = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
-            static KeyTime At(double s) => KeyTime.FromTimeSpan(TimeSpan.FromSeconds(s));
-            angle.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, At(0)));
-            angle.KeyFrames.Add(new EasingDoubleKeyFrame(165, At(0.5), new CubicEase { EasingMode = EasingMode.EaseOut }));
-            angle.KeyFrames.Add(new LinearDoubleKeyFrame(300, At(1.4)));
-            angle.KeyFrames.Add(new EasingDoubleKeyFrame(525, At(1.95), new CubicEase { EasingMode = EasingMode.EaseInOut }));
-            angle.KeyFrames.Add(new EasingDoubleKeyFrame(700, At(2.5), new CubicEase { EasingMode = EasingMode.EaseOut }));
+            angle.KeyFrames.Add(new DiscreteDoubleKeyFrame(225, At(0)));
+            angle.KeyFrames.Add(new SplineDoubleKeyFrame(345, At(0.07), easeOut));      // départ rapide
+            angle.KeyFrames.Add(new LinearDoubleKeyFrame(455, At(0.30)));                // lent, en bas
+            angle.KeyFrames.Add(new SplineDoubleKeyFrame(690, At(0.39), easeInOut));    // second élan
+            angle.KeyFrames.Add(new LinearDoubleKeyFrame(815, At(0.70)));                // lent de nouveau
+            angle.KeyFrames.Add(new SplineDoubleKeyFrame(945, At(0.75), easeOut));      // rejoint les autres
+            angle.KeyFrames.Add(new DiscreteDoubleKeyFrame(945, At(1)));
             var opacity = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
             opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame(1, At(0)));
-            opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, At(2.5)));
+            opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, At(0.76)));
+            opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, At(1)));
+            angle.Freeze();
+            opacity.Freeze();
             turn.BeginAnimation(RotateTransform.AngleProperty, angle);
             point.BeginAnimation(OpacityProperty, opacity);
         }
@@ -219,6 +324,7 @@ public partial class ShieldWindow : Window
         PasswordNote.Text = problem ?? (System.Windows.Input.Keyboard.IsKeyToggled(System.Windows.Input.Key.CapsLock)
             ? "Verr. maj est activé." : "Celui choisi dans PerrScale sur cet ordinateur, pas celui de Windows.");
         PasswordNote.FontWeight = problem is null ? FontWeights.Normal : FontWeights.SemiBold;
+        PasswordNote.Foreground = (Brush)FindResource(problem is null ? "Muted" : "Bad");
     }
 
     private void OnPasswordChanged(object sender, RoutedEventArgs e)
@@ -255,7 +361,7 @@ public partial class ShieldWindow : Window
     private void Disarm()
     {
         _confirm.Stop();
-        ShutdownTitle.Text = "Éteindre l'ordinateur";
+        ShutdownTitle.Text = "éteindre l'ordinateur";
         ShutdownNote.Text = _shutdownNote;
         ShutdownButton.ClearValue(BackgroundProperty);
     }
@@ -270,9 +376,9 @@ public partial class ShieldWindow : Window
             return;
         }
         // Un clic de trop ne doit pas éteindre : la commande se confirme par un second clic.
-        ShutdownTitle.Text = "Confirmer l'extinction";
+        ShutdownTitle.Text = "confirmer l'extinction";
         ShutdownNote.Text = "Cliquez encore une fois. Le travail non enregistré sera perdu.";
-        ShutdownButton.Background = new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C));
+        ShutdownButton.Background = (Brush)FindResource("Bad");
         _armedAt = Environment.TickCount64;
         _confirm.Start();
     }
@@ -304,7 +410,7 @@ public partial class ShieldWindow : Window
     {
         Detail.Text = text ?? _detail;
         Detail.FontWeight = problem ? FontWeights.SemiBold : FontWeights.Normal;
-        Detail.Foreground = problem ? new SolidColorBrush(Color.FromRgb(0xFF, 0xB4, 0xAB)) : new SolidColorBrush(Color.FromArgb(0xE6, 255, 255, 255));
+        Detail.Foreground = (Brush)FindResource(problem ? "Bad" : "Muted");
     }
 
     public void SetBusy(bool busy)

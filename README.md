@@ -20,9 +20,9 @@ Pour accéder à un PC sans personne devant : **accès et sécurité**, activez 
 |---|---|
 | Écran | Temps réel, un onglet par écran distant ou tous à la fois, qualité adaptée au débit, latence affichée |
 | Commande | Clavier, souris, touches Windows, presse-papiers, transfert de fichiers et de dossiers, alimentation |
-| Verrou | Écran de verrouillage sur tous les écrans du PC contrôlé, sans fermer la session ; fond au choix, ou faux écran de mise à jour de Windows ; garde automatique, et liste des PC sous garde |
+| Verrou | Écran de verrouillage sur tous les écrans du PC contrôlé, sans fermer la session ; fond au choix, applications ouvertes, tâches et projets qui défilent, ou faux écran de mise à jour de Windows ; garde automatique, et liste des PC sous garde |
 | Activité sur place | Dit quand le clavier ou la souris branchés au PC ont servi, et lesquels |
-| Moniteurs | Dit si chaque écran du PC distant est allumé, en veille ou éteint, et prévient quand cela change |
+| Moniteurs | Dit si chaque écran du PC distant est allumé, en veille ou éteint, prévient quand cela change, et l'éteint ou le rallume à distance |
 | Réseau | Connexion directe entre réseaux différents, sinon relais ; reconnexion automatique |
 | Ordinateurs | Liste avec état en direct, plusieurs sessions à la fois, appareils de confiance, réveil par le réseau |
 | [Rendu](docs/RENDU.md) | Envoie un projet Blender (ou autre) à un PC, lance le calcul, prépare le lien SwissTransfer du résultat |
@@ -61,7 +61,14 @@ Certaines choses sont interdites par Windows à un programme ordinaire. Elles ex
 - **verrouiller la session** : Windows affiche son propre écran, où l'on peut aussi changer d'utilisateur ;
 - **éteindre l'ordinateur**, ce qui ferme la session.
 
-Vous voyez le même écran à distance : levez le verrou pour travailler. Le fond est celui de Windows, ou une image de votre choix.
+Vous voyez le même écran à distance : levez le verrou pour travailler. Il reprend la direction artistique de lburdier.fr, en sombre ; le fond est celui de Windows, ou une image de votre choix, assombri.
+
+**Personnaliser le verrou.** Sur le PC à protéger, **accueil > écran de verrouillage > personnaliser** ajoute à l'heure :
+- les **applications ouvertes** dans la session, en icônes, en bas à gauche ;
+- les **tâches à faire**, une par ligne, en haut à gauche (les six premières) ;
+- des **projets qui défilent**, avec titre, description et image, en haut à droite.
+
+Tout cela reste lisible par n'importe qui devant l'écran : n'y mettez rien de confidentiel. Rien n'est affiché par défaut.
 
 **Écran de mise à jour.** Le bouton **verrou** propose aussi un écran de mise à jour de Windows 11 (« Mise à jour en cours… Ne mettez pas votre ordinateur hors tension »). C'est le même verrou, déguisé : un clic ou une touche fait apparaître l'écran de verrouillage et son mot de passe, qui revient à la mise à jour après une minute sans activité. Sur le PC lui-même, **accueil > écran de verrouillage > afficher un écran de mise à jour** l'utilise par défaut, garde comprise.
 
@@ -72,6 +79,7 @@ Vous voyez le même écran à distance : levez le verrou pour travailler. Le fon
 ## Limites connues
 
 - Pas de son, ni d'impression à distance.
+- Éteindre un moniteur à distance (bouton **écrans** de la barre de contrôle) passe aussi par DDC/CI : seuls les moniteurs dont l'état est connu se commandent. L'image continue de vous parvenir. Un moniteur éteint ainsi se rallume du même menu ; éteint avec son bouton, seul ce bouton le rallume.
 - L'état des moniteurs vient des moniteurs eux-mêmes (DDC/CI). Beaucoup de portables, de téléviseurs et d'adaptateurs ne le donnent pas : « état inconnu ». Un moniteur qui cesse de répondre est dit « probablement éteint ». Certains, une fois éteints, disparaissent de Windows : leur onglet disparaît aussi.
 - Le verrou PerrScale exige un compte Windows protégé par un mot de passe. Ctrl+Alt+Suppr reste toujours à Windows.
 - Au déclenchement de la garde, les écrans sont masqués aussitôt, mais le verrou complet met jusqu'à quelques secondes à s'afficher.

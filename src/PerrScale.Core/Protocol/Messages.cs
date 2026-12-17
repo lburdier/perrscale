@@ -24,7 +24,7 @@ public enum MessageType : ushort
 
     RenderLaunch = 70, RenderLaunched,
 
-    HealthRequest = 80, HealthReport, PerfRequest, PerfReport, ActivityRequest, ActivityReport, ScreenPowerRequest, ScreenPowerReport
+    HealthRequest = 80, HealthReport, PerfRequest, PerfReport, ActivityRequest, ActivityReport, ScreenPowerRequest, ScreenPowerReport, ScreenPowerSet, ScreenPowerSetResult
 }
 
 public static class Json
@@ -138,6 +138,11 @@ public sealed record UnlockRequest(string Secret);
 public sealed record UnlockFailed(string Error);
 
 /// <summary>Affiche ou lève l'écran de verrouillage PerrScale, qui protège la session ouverte sans la fermer.</summary>
+/// <summary>Allume ou éteint un moniteur par son câble (DDC/CI). Name : nom Windows de l'écran, null pour tous.</summary>
+public sealed record ScreenPowerCommand(string? Name, bool On);
+/// <param name="Error">Null si chaque moniteur visé a accepté la commande.</param>
+public sealed record ScreenPowerCommandResult(string? Name, bool On, string? Error);
+
 public sealed record ShieldRequest(bool On)
 {
     /// <summary>Apparence de l'écran. Ignorée par les hôtes 1.0.7 et antérieurs, qui affichent toujours le verrouillage.</summary>

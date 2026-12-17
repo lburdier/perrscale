@@ -31,22 +31,46 @@ public static class ShieldLook
     }
 
     /// <summary>Adopte une image. Renvoie un message si elle est illisible.</summary>
-    public static string? Import(AppPaths paths, string file)
+    public static string? Import(AppPaths paths, string file) => Save(file, CustomPath(paths), MaxSide);
+
+    private static string ProjectFolder(AppPaths paths) => Path.Combine(paths.Directory, "projets");
+
+    /// <summary>Copie l'image d'un projet de l'écran de verrouillage. Renvoie un message si elle est illisible.</summary>
+    public static string? ImportProject(AppPaths paths, string file, out string? copy)
+    {
+        copy = Path.Combine(ProjectFolder(paths), $"{Guid.NewGuid():N}.jpg");
+        var error = Save(file, copy, 1600);
+        if (error is not null) copy = null;
+        return error;
+    }
+
+    /// <summary>Supprime les images de projets qui ne servent plus, abandonnées ou retirées.</summary>
+    public static void PruneProjects(AppPaths paths, IEnumerable<string?> used)
+    {
+        var folder = ProjectFolder(paths);
+        if (!Directory.Exists(folder)) return;
+        var kept = new HashSet<string>(used.OfType<string>().Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Directory.GetFiles(folder, "*.jpg"))
+            if (!kept.Contains(Path.GetFullPath(file)))
+                try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static string? Save(string file, string target, int maxSide)
     {
         try
         {
             using var input = File.OpenRead(file);
             var frame = BitmapDecoder.Create(input, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
             var transform = new TransformGroup();
-            var scale = Math.Min(1.0, (double)MaxSide / Math.Max(frame.PixelWidth, frame.PixelHeight));
+            var scale = Math.Min(1.0, (double)maxSide / Math.Max(frame.PixelWidth, frame.PixelHeight));
             transform.Children.Add(new ScaleTransform(scale, scale));
             if (Rotation(frame) is var angle and not 0) transform.Children.Add(new RotateTransform(angle));
             var encoder = new JpegBitmapEncoder { QualityLevel = 92 };
             encoder.Frames.Add(BitmapFrame.Create(new TransformedBitmap(frame, transform)));
             using var output = new MemoryStream();
             encoder.Save(output);
-            Directory.CreateDirectory(paths.Directory);
-            AtomicFile.WriteAllBytes(CustomPath(paths), output.ToArray());
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            AtomicFile.WriteAllBytes(target, output.ToArray());
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException or ArgumentException or OverflowException or COMException or InvalidOperationException)

@@ -37,7 +37,7 @@ public static class Program
 
         var app = new App();
         app.InitializeComponent();
-        if (args is [ScreenShield.Argument, _, _, _, _, _]) return ShieldScreen.Run(app, args);
+        if (args is [ScreenShield.Argument, _, _, _, _, _, _]) return ShieldScreen.Run(app, args);
         if (Option("--worker") is { } pipe) return RunWorker(app, pipe);
 
         app.DispatcherUnhandledException += (_, e) =>

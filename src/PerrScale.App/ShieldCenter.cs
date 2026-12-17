@@ -155,7 +155,10 @@ public sealed class ShieldCenter
     /// <param name="reason">Phrase affichée sur l'écran ; null pour un verrouillage demandé sur place.</param>
     private string? Raise(string? reason, bool update)
     {
-        var error = _shield.Raise(_reason = reason, ShieldLook.Background(_core.Paths), _update = update);
+        var extras = ShieldExtras.Hand(_core.Paths, _core.Settings.ShieldExtras);
+        string? error;
+        try { error = _shield.Raise(_reason = reason, ShieldLook.Background(_core.Paths), _update = update, extras); }
+        finally { if (extras is not null) try { File.Delete(extras); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } } // déjà lu par l'écran
         _core.OnUi(() =>
         {
             Error = error;
@@ -243,7 +246,7 @@ public sealed class ShieldCenter
 /// <summary>Le processus de l'écran de verrouillage, lancé par PerrScale sur son bureau séparé.</summary>
 internal static class ShieldScreen
 {
-    /// <param name="args"><c>--shield</c>, numéro du processus PerrScale, identifiant des signaux, raison du verrouillage et image de fond en base 64 (ou « - »), puis « maj » pour l'apparence de mise à jour.</param>
+    /// <param name="args"><c>--shield</c>, numéro du processus PerrScale, identifiant des signaux, raison du verrouillage et image de fond en base 64 (ou « - »), « maj » pour l'apparence de mise à jour, puis le fichier de ce qu'il montre en plus (base 64 ou « - »).</param>
     public static int Run(App app, string[] args)
     {
         // Lancé à la main, il se trouverait sur le bureau habituel : il n'y a rien à y verrouiller de cette façon.
@@ -253,6 +256,7 @@ internal static class ShieldScreen
             try { return text == "-" ? null : Encoding.UTF8.GetString(Convert.FromBase64String(text)); } catch (FormatException) { return null; }
         }
         var (reason, background, update) = (Decoded(args[3]), Decoded(args[4]), args[5] == ScreenShield.UpdateLook);
+        var extras = ShieldExtras.Read(Decoded(args[6]));
 
         EventWaitHandle lift, ready;
         Process owner;
@@ -340,6 +344,26 @@ internal static class ShieldScreen
             LockWindows();
         });
 
+        // Programmes ouverts sur le bureau habituel, relevés depuis celui de l'écran de verrouillage.
+        IReadOnlyList<ShieldWindow.AppTile> apps = [];
+        var icons = new Dictionary<string, System.Windows.Media.ImageSource?>(StringComparer.OrdinalIgnoreCase);
+        var listing = false;
+        async void ListApps()
+        {
+            if (listing || finished) return;
+            listing = true;
+            try
+            {
+                var found = await Task.Run(() => OpenApps.List("Default"));
+                app.Dispatcher.Invoke(() => // le premier relevé peut finir avant que l'interface tourne, hors de son fil
+                {
+                    apps = [.. found.Select(a => new ShieldWindow.AppTile(a.Name, icons.TryGetValue(a.Path, out var icon) ? icon : icons[a.Path] = AppIcon.Load(a.Path)))];
+                    foreach (var w in windows) w.ShowApps(apps);
+                });
+            }
+            finally { listing = false; }
+        }
+
         void Layout()
         {
             var found = Monitors.Enumerate();
@@ -350,6 +374,7 @@ internal static class ShieldScreen
             foreach (var screen in screens.OrderByDescending(s => s.Primary))
             {
                 var w = new ShieldWindow(screen, windows.Count == 0 ? ShieldRole.Main : ShieldRole.Side, reason, background, update);
+                if (extras is not null) { w.ShowExtras(extras); if (extras.ShowApps) w.ShowApps(apps); }
                 w.CurtainChanged += shown =>
                 {
                     Curtain(shown);
@@ -386,6 +411,13 @@ internal static class ShieldScreen
         var watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         watch.Tick += (_, _) => { if (!finished) Layout(); };
         watch.Start();
+        if (extras is { ShowApps: true })
+        {
+            ListApps();
+            var appsWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            appsWatch.Tick += (_, _) => ListApps();
+            appsWatch.Start();
+        }
 
         SystemEvents.SessionSwitch += (_, e) => { if (e.Reason == SessionSwitchReason.SessionUnlock) Finish(ShieldEnd.WindowsSignIn); };
         ThreadPool.RegisterWaitForSingleObject(lift, (_, _) => Finish(ShieldEnd.Lifted), null, Timeout.Infinite, true);

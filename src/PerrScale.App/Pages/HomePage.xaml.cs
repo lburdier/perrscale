@@ -69,6 +69,7 @@ public partial class HomePage : UserControl, IDisposable
         ShieldAction.Content = shield.ShieldReady ? "verrouiller maintenant" : "accepter ce mode…";
         ShieldRefuse.Visibility = Show(shield.ShieldReady);
         ShieldUpdateLook.IsChecked = _core.Settings.ShieldAsUpdate;
+        ShieldExtrasText.Text = DescribeExtras(_core.Settings.ShieldExtras);
         WatchInput.Visibility = WatchInputNote.Visibility = Show(shield.ShieldReady);
         WatchInput.IsChecked = _core.Shield.Watching;
         WatchInputNote.Text = _core.Shield.Watching
@@ -119,6 +120,17 @@ public partial class HomePage : UserControl, IDisposable
     }
 
     private void OnOpenGuarded(object sender, RoutedEventArgs e) => _core.OpenViewer((string)((Button)sender).Tag);
+
+    private static string DescribeExtras(ShieldExtras extras)
+    {
+        var parts = new List<string>();
+        if (extras.ShowApps) parts.Add("les applications ouvertes");
+        if (extras is { ShowTasks: true, Tasks.Length: > 0 }) parts.Add(extras.Tasks.Length == 1 ? "1 tâche" : $"{extras.Tasks.Length} tâches");
+        if (extras is { ShowProjects: true, Projects.Length: > 0 }) parts.Add(extras.Projects.Length == 1 ? "1 projet" : $"{extras.Projects.Length} projets qui défilent");
+        return parts.Count == 0 ? "Affiche l'heure et la date seulement." : "Affiche aussi " + (parts.Count == 1 ? parts[0] : string.Join(", ", parts[..^1]) + " et " + parts[^1]) + ".";
+    }
+
+    private void OnShieldExtras(object sender, RoutedEventArgs e) => new Windows.ShieldExtrasWindow(_core) { Owner = Window.GetWindow(this) }.ShowDialog();
 
     private void OnShieldUpdateLook(object sender, RoutedEventArgs e) => _core.UpdateSettings(s => s with { ShieldAsUpdate = ShieldUpdateLook.IsChecked == true });
 

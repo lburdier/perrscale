@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using PerrScale.Core.Monitoring;
+using PerrScale.Core.Protocol;
 
 namespace PerrScale.Desktop;
 
@@ -16,6 +17,7 @@ public sealed unsafe class ScreenPowerProbe : IDisposable
     [DllImport("dxva2")] private static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(nint monitor, out uint count);
     [DllImport("dxva2")] private static extern bool GetPhysicalMonitorsFromHMONITOR(nint monitor, uint count, PhysicalMonitor* monitors);
     [DllImport("dxva2")] private static extern bool DestroyPhysicalMonitors(uint count, PhysicalMonitor* monitors);
+    [DllImport("dxva2")] private static extern bool SetVCPFeature(nint monitor, byte code, uint value);
     [DllImport("dxva2")] private static extern bool GetVCPFeatureAndVCPFeatureReply(nint monitor, byte code, uint* type, uint* current, uint* maximum);
     [DllImport("powrprof")] private static extern uint PowerSettingRegisterNotification(Guid* setting, uint flags, Subscription* recipient, out nint handle);
     [DllImport("powrprof")] private static extern uint PowerSettingUnregisterNotification(nint handle);
@@ -81,6 +83,49 @@ public sealed unsafe class ScreenPowerProbe : IDisposable
         finally { DestroyPhysicalMonitors(count, physical); }
     }
 
+    /// <summary>
+    /// Allume ou éteint des moniteurs comme leur bouton le ferait : l'ordinateur continue de leur envoyer l'image, qui reste
+    /// visible à distance. Un moniteur éteint ainsi se rallume par la même voie, mais pas forcément au toucher de la souris.
+    /// Null si tous ont accepté, sinon l'explication. Même règle que <see cref="Read"/> : un seul fil à la fois.
+    /// </summary>
+    /// <param name="name">Nom Windows de l'écran ; null pour tous.</param>
+    public static string? Set(string? name, bool on)
+    {
+        const byte powerMode = 0xD6;
+        const uint onMode = 1, offMode = 4; // 4 : éteint ; 5, l'arrêt complet, coupe aussi la liaison qui permettrait de le rallumer
+        var targets = new List<nint>();
+        Native.EnumDisplayMonitors(0, 0, (nint monitor, nint _, ref Native.RECT _, nint _) =>
+        {
+            var info = new Native.MONITORINFOEX { Size = Marshal.SizeOf<Native.MONITORINFOEX>() };
+            if (Native.GetMonitorInfoW(monitor, ref info) && (name is null || info.Device == name)) targets.Add(monitor);
+            return true;
+        }, 0);
+        if (targets.Count == 0) return "Cet écran n'existe plus sur l'ordinateur distant.";
+        int reached = 0, refused = 0;
+        var physical = stackalloc PhysicalMonitor[16];
+        foreach (var monitor in targets)
+        {
+            if (!GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, out var count) || count is 0 or > 16) continue;
+            if (!GetPhysicalMonitorsFromHMONITOR(monitor, count, physical)) continue;
+            try
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    reached++;
+                    var done = false;
+                    for (var t = 0; t < 3 && !done; t++) if (!(done = SetVCPFeature(physical[i].Handle, powerMode, on ? onMode : offMode))) Thread.Sleep(50);
+                    if (!done) refused++;
+                }
+            }
+            finally { DestroyPhysicalMonitors(count, physical); }
+        }
+        if (reached == 0) return "Ce moniteur ne se commande pas à distance : il ne répond pas par son câble (DDC/CI). C'est le cas de la plupart des écrans de portable, des téléviseurs et de certains adaptateurs.";
+        if (refused == reached) return on
+            ? "Le moniteur n'a pas répondu. S'il a été éteint avec son bouton, seul ce bouton le rallume."
+            : "Le moniteur a refusé la commande. Vérifiez que l'option DDC/CI est activée dans son menu.";
+        return refused > 0 ? $"{refused} moniteur{(refused > 1 ? "s n'ont" : " n'a")} pas répondu." : null;
+    }
+
     public void Dispose() { if (_notification != 0) PowerSettingUnregisterNotification(_notification); }
 }
 
@@ -88,6 +133,20 @@ public sealed unsafe class ScreenPowerProbe : IDisposable
 public sealed class ScreenPowerMonitor : IDisposable
 {
     private readonly ManualResetEventSlim _stop = new();
+    private readonly AutoResetEvent _wake = new(false);
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(ScreenPowerCommand Command, TaskCompletionSource<string?> Done)> _orders = new();
+
+    /// <summary>Exécute la commande sur le fil qui interroge les moniteurs : deux échanges à la fois sur le même câble se mélangeraient.</summary>
+    public Task<string?> SetAsync(ScreenPowerCommand command)
+    {
+        var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _orders.Enqueue((command, done));
+        _wake.Set();
+        if (_stop.IsSet) Drain();
+        return done.Task;
+    }
+
+    private void Drain() { while (_orders.TryDequeue(out var order)) order.Done.TrySetResult("La surveillance des moniteurs vient de s'arrêter."); }
 
     public ScreenPowerMonitor(Action<ScreenPowerReport> report)
     {
@@ -97,14 +156,22 @@ public sealed class ScreenPowerMonitor : IDisposable
             ScreenPower[]? sent = null;
             do
             {
+                var ordered = false;
+                while (_orders.TryDequeue(out var order))
+                {
+                    order.Done.TrySetResult(ScreenPowerProbe.Set(order.Command.Name, order.Command.On));
+                    ordered = true;
+                }
+                if (ordered) Thread.Sleep(1500); // le temps que le moniteur change d'état avant de le lui redemander
                 var now = probe.Read();
                 if (sent is not null && now.Screens.SequenceEqual(sent)) continue;
                 try { report(now); }
                 catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { return; }
                 sent = now.Screens;
-            } while (!_stop.Wait(4000));
+            } while (WaitHandle.WaitAny([_stop.WaitHandle, _wake], 4000) != 0);
+            Drain();
         }) { IsBackground = true, Name = "PerrScale moniteurs", Priority = ThreadPriority.BelowNormal }.Start();
     }
 
-    public void Dispose() => _stop.Set();
+    public void Dispose() { _stop.Set(); Drain(); }
 }

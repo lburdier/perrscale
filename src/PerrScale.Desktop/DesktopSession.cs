@@ -124,6 +124,11 @@ public sealed class DesktopSession : IDesktopSession
             case MessageType.ScreenPowerRequest:
                 Interlocked.Exchange(ref _screenPower, new ScreenPowerMonitor(r => { if (!Post(Lane.Bulk, MessageType.ScreenPowerReport, Json.Write(r))) throw new IOException(); }))?.Dispose();
                 break;
+            case MessageType.ScreenPowerSet:
+                var command = Json.Read<ScreenPowerCommand>(body.Span);
+                var error = Volatile.Read(ref _screenPower) is { } running ? await running.SetAsync(command) : await Task.Run(() => ScreenPowerProbe.Set(command.Name, command.On));
+                await _send(Lane.Control, MessageType.ScreenPowerSetResult, Json.Write(new ScreenPowerCommandResult(command.Name, command.On, error)));
+                break;
             case MessageType.RenderLaunch:
                 var launch = Json.Read<RenderLaunch>(body.Span);
                 var failure = ScriptLaunch.Run(launch, _options);

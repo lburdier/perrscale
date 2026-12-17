@@ -78,6 +78,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         core.Health.Watch(_session);
         _session.ActivityReceived += r => Ui(() => OnActivityReport(r));
         _session.ScreenPowerReceived += r => Ui(() => OnScreenPowerReport(r));
+        _session.ScreenPowerSet += r => Ui(() => OnScreenPowerSet(r));
         _activityTimer.Tick += (_, _) => ShowActivity();
 
         Stage.MouseMove += (_, e) => SendMouse(MouseKind.Move, e);
@@ -284,7 +285,39 @@ public partial class ViewerWindow : Window, ICredentialPrompt
     {
         if (_screens is not { } screens) return;
         var titles = screens.Titles();
-        Open(ScreensTool, [.. screens.Monitors.Select((m, i) => ($"{titles[i]} : {ScreenPowerFormat.State(_screenPower.GetValueOrDefault(m.Name))}", m.Id == screens.Current, (Action)(() => ShowScreen(m.Id))))]);
+        var items = screens.Monitors.Select((m, i) => ($"{titles[i]} : {ScreenPowerFormat.State(_screenPower.GetValueOrDefault(m.Name))}", m.Id == screens.Current, (Action)(() => ShowScreen(m.Id)))).ToList();
+        if (Allows(SessionPermissions.ControlInput))
+        {
+            // Seuls les moniteurs qui répondent par leur câble se commandent : les autres n'ont pas d'état connu.
+            var known = screens.Monitors.Select((m, i) => (m.Name, Title: titles[i], State: _screenPower.GetValueOrDefault(m.Name))).Where(s => s.State != ScreenState.Unknown).ToArray();
+            foreach (var s in known)
+            {
+                var dark = ScreenPowerFormat.IsDark(s.State);
+                items.Add(($"{(dark ? "Rallumer" : "Éteindre")} : {s.Title}", false, () => SetScreenPower(s.Name, s.Title, !dark)));
+            }
+            if (known.Length > 1)
+            {
+                items.Add(("Éteindre tous les moniteurs", false, () => SetScreenPower(null, "tous les moniteurs", false)));
+                items.Add(("Rallumer tous les moniteurs", false, () => SetScreenPower(null, "tous les moniteurs", true)));
+            }
+        }
+        Open(ScreensTool, [.. items]);
+    }
+
+    private readonly Dictionary<string, string> _screenOrders = [];
+
+    private void SetScreenPower(string? name, string title, bool on)
+    {
+        _screenOrders[name ?? ""] = title;
+        ShowNotice($"{(on ? "Rallumage" : "Extinction")} demandé{(on ? "" : "e")} : {title}.");
+        _ = _session.SetScreenPowerAsync(name, on);
+    }
+
+    private void OnScreenPowerSet(ScreenPowerCommandResult result)
+    {
+        var title = _screenOrders.GetValueOrDefault(result.Name ?? "") ?? "le moniteur";
+        if (result.Error is { } error) ShowNotice($"Sur {DisplayName}, {title} : {error}");
+        else if (!result.On) ShowNotice($"Sur {DisplayName} : {title} éteint{(result.Name is null ? "s" : "")}. Vous voyez toujours l'image d'ici ; personne ne la voit sur place.");
     }
 
     private void ShowScreen(int id)

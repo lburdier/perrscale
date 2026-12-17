@@ -474,7 +474,7 @@ public class ShieldScreenTests(ITestOutputHelper output)
             var before = TopColor();
             output.WriteLine($"écran de mise à jour : {before}");
             Assert.Equal((0x00, 0x37, 0x7A), before);
-            if (Environment.GetEnvironmentVariable("PERRSCALE_IMAGES") is { } folder) OnShownDesktop(() => SaveMain(Path.Combine(folder, "verrou-maj.png")));
+            if (Environment.GetEnvironmentVariable("PERRSCALE_IMAGES") is { } folder) OnShownDesktop(() => { for (var k = 0; k < 9; k++) SaveMain(Path.Combine(folder, $"verrou-maj-{k}.png")); }); // les points, à différents moments
 
             var main = Monitors.Enumerate().First(m => m.Primary);
             input.View = main;
@@ -491,6 +491,53 @@ public class ShieldScreenTests(ITestOutputHelper output)
         Assert.True(_done.Wait(5000));
         Assert.Equal(ShieldEnd.Lifted, _end);
         Assert.Equal(0, _locked);
+    }
+
+    [Fact]
+    public void Ses_ajouts_s_affichent_et_defilent()
+    {
+        var picture = new[] { @"C:\Windows\Web\Wallpaper\Windows\img0.jpg", @"C:\Windows\Web\Screen\img100.jpg" }.FirstOrDefault(File.Exists);
+        var extras = Path.Combine(Path.GetTempPath(), $"perrscale-verrou-{Guid.NewGuid():N}.json");
+        File.WriteAllText(extras, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            showApps = true,
+            showTasks = true,
+            tasks = new[] { "Relire le rapport de stage", "Envoyer la facture de novembre", "Préparer la démo PerrScale pour jeudi", "Appeler le support", "Sauvegarder le NAS", "Mettre à jour les postes", "Commander les écrans", "Ranger le bureau" },
+            showProjects = true,
+            projects = new object[]
+            {
+                new { title = "PerrScale 1.0.9", text = "Écran de verrouillage personnalisable : applications ouvertes, tâches et projets.", image = picture },
+                new { title = "Site de l'association", text = "Maquettes validées, intégration en cours." },
+                new { title = "Rendu 3D du hall", image = picture }
+            },
+            projectSeconds = 3
+        }));
+        using var app = Process.Start(new ProcessStartInfo(@"C:\Windows\System32\charmap.exe") { UseShellExecute = false })!; // un programme ouvert, pour ses icônes
+        try
+        {
+            var shield = NewShield();
+            Assert.Null(shield.Raise("Test automatique", Environment.GetEnvironmentVariable("PERRSCALE_FOND"), extras: extras));
+            try
+            {
+                Thread.Sleep(1500);
+                var folder = Environment.GetEnvironmentVariable("PERRSCALE_IMAGES");
+                for (var k = 0; k < 3; k++)
+                {
+                    if (folder is not null) OnShownDesktop(() => SaveMain(Path.Combine(folder, $"verrou-ajouts-{k}.png")));
+                    Thread.Sleep(2600);
+                }
+                Assert.True(shield.IsActive);
+            }
+            finally { shield.Lower(); }
+            Assert.True(_done.Wait(5000));
+            Assert.Equal(ShieldEnd.Lifted, _end);
+            Assert.Equal(0, _locked);
+        }
+        finally
+        {
+            try { app.Kill(); } catch (InvalidOperationException) { }
+            File.Delete(extras);
+        }
     }
 
     private static unsafe void SaveMain(string path)

@@ -103,7 +103,8 @@ public sealed class ScreenShield
     /// <param name="reason">Phrase affichée sur l'écran, par exemple qui a demandé le verrouillage ; null s'il est demandé sur place.</param>
     /// <param name="background">Chemin de l'image de fond ; null pour le fond de secours.</param>
     /// <param name="update">Apparence d'une mise à jour de Windows, jusqu'au premier clic ou à la première touche.</param>
-    public string? Raise(string? reason, string? background = null, bool update = false)
+    /// <param name="extras">Fichier de ce que l'écran montre en plus de l'heure, lu à son démarrage ; null pour rien.</param>
+    public string? Raise(string? reason, string? background = null, bool update = false, string? extras = null)
     {
         lock (_gate)
         {
@@ -121,7 +122,7 @@ public sealed class ScreenShield
             using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\PerrScale.Verrou.Pret." + id);
 
             static string Encoded(string? text) => string.IsNullOrEmpty(text) ? "-" : Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
-            var command = new StringBuilder($"\"{Executable}\" {Argument} {Environment.ProcessId} {id} {Encoded(reason)} {Encoded(background)} {(update ? UpdateLook : "-")}");
+            var command = new StringBuilder($"\"{Executable}\" {Argument} {Environment.ProcessId} {id} {Encoded(reason)} {Encoded(background)} {(update ? UpdateLook : "-")} {Encoded(extras)}");
             var startup = new StartupInfo { Size = Marshal.SizeOf<StartupInfo>(), Desktop = @"WinSta0\" + name };
             var shortcuts = AccessibilityShortcuts.Remember(); // l'écran les suspend et les rétablit lui-même, sauf s'il s'arrête anormalement
             if (!CreateProcessW(null, command, 0, 0, false, 0, 0, null, ref startup, out var info))

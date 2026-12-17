@@ -24,10 +24,15 @@ public static class Worker
     {
         await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
         await client.ConnectAsync(10_000);
-        var pipe = new WorkerPipe(client);
+        await ServeAsync(new WorkerPipe(client), null, indicator, asService);
+    }
+
+    /// <param name="fixedOptions">Options imposées par l'aide de déverrouillage ; null pour le bureau complet.</param>
+    internal static async Task ServeAsync(WorkerPipe pipe, DesktopSessionOptions? fixedOptions, ISessionIndicator? indicator = null, bool asService = false)
+    {
         var sessions = new ConcurrentDictionary<int, (string Peer, DesktopSession Desktop)>();
         var windowsSession = (uint)Process.GetCurrentProcess().SessionId;
-        var options = asService
+        var options = fixedOptions ?? (asService
             ? new DesktopSessionOptions
             {
                 FileAccess = new LoggedOnUserFileAccess(windowsSession),
@@ -35,11 +40,11 @@ public static class Worker
                 Power = action => Power(action, windowsSession),
                 RunScript = (script, directory, environment) => ServiceNative.LaunchConsoleAsUser(windowsSession, $"\"{Path.Combine(Environment.SystemDirectory, "cmd.exe")}\" {ScriptLaunch.CommandLine(script)}", directory, environment)
             }
-            : new DesktopSessionOptions();
+            : new DesktopSessionOptions());
 
         async Task TrySendAsync(WorkerFrame f) { try { await pipe.WriteAsync(f); } catch (IOException) { } }
-        void UpdateIndicator() => indicator.Show([.. sessions.Values.Select(s => s.Peer)]);
-        indicator.DisconnectRequested += () => _ = TrySendAsync(new WorkerFrame(WorkerFrameKind.DisconnectAll));
+        void UpdateIndicator() => indicator?.Show([.. sessions.Values.Select(s => s.Peer)]);
+        if (indicator is not null) indicator.DisconnectRequested += () => _ = TrySendAsync(new WorkerFrame(WorkerFrameKind.DisconnectAll));
 
         try
         {
@@ -67,7 +72,7 @@ public static class Worker
         }
         finally
         {
-            indicator.Show([]);
+            indicator?.Show([]);
             await Task.WhenAll(sessions.Values.Select(s => s.Desktop.DisposeAsync().AsTask()));
         }
     }

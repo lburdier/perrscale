@@ -43,7 +43,6 @@
             <!-- Écrans de l'ordinateur distant ; absent s'il n'en a qu'un. -->
             <Border x:Name="ScreenBar" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Visibility="Collapsed">
                 <DockPanel>
-                    <Button x:Name="EndSession" DockPanel.Dock="Right" Style="{StaticResource Tool}" a:Deco.Icon="cross" Padding="18,8,9,8" Click="OnClose" Visibility="Collapsed" ToolTip="Terminer la session" AutomationProperties.Name="Terminer la session"/>
                     <WrapPanel x:Name="ScreenTabs"/>
                 </DockPanel>
             </Border>
@@ -54,6 +53,8 @@
                         <a:LatencyMeter x:Name="Meter" Height="2" Margin="0,5,0,0"/>
                     </StackPanel>
                     <Button x:Name="FullScreen" Style="{StaticResource Tool}" Content="plein écran" a:Deco.Icon="expand" Click="OnFullScreen" ToolTip="Ctrl+Alt+Entrée"/>
+                    <Button x:Name="Minimize" Style="{StaticResource Tool}" a:Deco.Icon="minimize" Padding="9,8" Click="OnMinimize" Visibility="Collapsed" ToolTip="Réduire la fenêtre" AutomationProperties.Name="Réduire la fenêtre"/>
+                    <Button x:Name="EndSession" Style="{StaticResource Tool}" a:Deco.Icon="cross" Padding="9,8" Click="OnClose" Visibility="Collapsed" ToolTip="Terminer la session" AutomationProperties.Name="Terminer la session"/>
                 </StackPanel>
                 <WrapPanel x:Name="Tools" IsEnabled="False">
                     <Button x:Name="UnlockTool" Style="{StaticResource Primary}" Content="déverrouiller" a:Deco.Icon="lock" Click="OnUnlock" Focusable="False" Padding="12,7" Margin="4,0,10,0" Visibility="Collapsed" ToolTip="Saisit votre mot de passe Windows sur l'écran de connexion distant"/>

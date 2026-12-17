@@ -80,6 +80,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!.AddHook(OnWindowMessage);
         Activated += (_, _) => UpdateKeyboard();
         Deactivated += (_, _) => UpdateKeyboard();
+        StateChanged += (_, _) => UpdateKeyboard();
         Closed += OnClosed;
 
         OnState(SessionState.Connecting, null);
@@ -387,7 +388,8 @@ public partial class ViewerWindow : Window, ICredentialPrompt
     /// <summary>Le clavier n'est capté que si cette fenêtre est active, la session établie et aucun menu ouvert.</summary>
     private void UpdateKeyboard()
     {
-        var wanted = !_closed && IsActive && !_menuOpen && Live && Allows(SessionPermissions.ControlInput);
+        // Réduite, la fenêtre peut rester « active » pour Windows : elle garderait Alt+Tab et la touche Windows pour l'autre ordinateur.
+        var wanted = !_closed && IsActive && WindowState != WindowState.Minimized && !_menuOpen && Live && Allows(SessionPermissions.ControlInput);
         if (wanted == (_keyboard is not null)) return;
         if (wanted)
         {
@@ -512,7 +514,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
             _files.Closed += (_, _) => _files = null;
             _files.Show();
         }
-        _files.Activate();
+        PerrScale.App.Ui.BringToFront(_files);
         return _files;
     }
 
@@ -524,7 +526,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
             _render.Closed += (_, _) => _render = null;
             _render.Show();
         }
-        _render.Activate();
+        PerrScale.App.Ui.BringToFront(_render);
     }
 
     private void OnFiles(object sender, RoutedEventArgs e) => OpenFiles();
@@ -541,13 +543,13 @@ public partial class ViewerWindow : Window, ICredentialPrompt
     {
         _fullScreen = !_fullScreen;
         FullScreen.Content = _fullScreen ? "quitter le plein écran" : "plein écran";
-        EndSession.Visibility = _fullScreen ? Visibility.Visible : Visibility.Collapsed; // la croix de Windows n'est plus là
+        Minimize.Visibility = EndSession.Visibility = _fullScreen ? Visibility.Visible : Visibility.Collapsed; // la croix de Windows n'est plus là
         if (_fullScreen)
         {
             _beforeFullScreen = WindowState;
             WindowState = WindowState.Normal; // sinon la barre des tâches reste visible
             WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.NoResize;
+            ResizeMode = ResizeMode.CanMinimize; // « NoResize » empêcherait la barre des tâches de la réduire et de la rappeler
             WindowState = WindowState.Maximized;
             Grid.SetRow(Bar, 1);
             Bar.VerticalAlignment = VerticalAlignment.Top;
@@ -565,6 +567,7 @@ public partial class ViewerWindow : Window, ICredentialPrompt
         }
     }
 
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void OnBarLeave(object sender, MouseEventArgs e) { if (_fullScreen && !_menuOpen) Bar.Visibility = Visibility.Collapsed; }
 
     private void OnClosed(object? sender, EventArgs e)

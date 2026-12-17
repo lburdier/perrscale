@@ -34,7 +34,10 @@
                             </ComboBox></StackPanel>
                     </Grid>
                     <CheckBox x:Name="Accept" Checked="OnToggle" Unchecked="OnToggle" Margin="0,14,0,5" Content="Accepter les connexions vers cet ordinateur tant que PerrScale est ouvert"/>
+                    <CheckBox x:Name="Startup" Checked="OnStartup" Unchecked="OnStartup" Margin="0,0,0,5" Content="Ouvrir PerrScale avec Windows, sans afficher sa fenêtre"/>
+                    <CheckBox x:Name="UnlockBox" Checked="OnUnlock" Unchecked="OnUnlock" Margin="0,0,0,5" Content="Pouvoir déverrouiller cet ordinateur à distance sans installer le service"/>
                     <CheckBox x:Name="Tray" Checked="OnToggle" Unchecked="OnToggle" Content="Garder PerrScale actif près de l'horloge quand je ferme la fenêtre"/>
+                    <TextBlock x:Name="UnlockNote" Style="{StaticResource Note}" FontSize="13" Margin="0,10,0,0"/>
                 </StackPanel>
             </HeaderedContentControl>
 
@@ -55,7 +58,7 @@
                     <Button x:Name="ServiceButton" DockPanel.Dock="Right" Click="OnService" VerticalAlignment="Top" Margin="20,0,0,0"/>
                     <StackPanel>
                         <TextBlock x:Name="ServiceText" LineHeight="20"/>
-                        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Le mode portable s'arrête avec votre session et ne voit pas l'écran de verrouillage. Le service, lui, démarre avec Windows et permet de s'identifier à distance sur l'écran de connexion. Il exige les droits d'administrateur et s'enlève au même endroit."/>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Le mode portable ne fonctionne qu'une fois votre session ouverte. Le service, lui, démarre avec l'ordinateur, avant toute ouverture de session, et permet de s'identifier à distance sur l'écran de connexion sans autre demande de Windows. Il exige les droits d'administrateur et s'enlève au même endroit."/>
                     </StackPanel>
                 </DockPanel>
             </HeaderedContentControl>

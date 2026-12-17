@@ -25,6 +25,10 @@ public sealed record DesktopSessionOptions
     /// <summary>Remplace le comportement par défaut des actions d'alimentation (mode service).</summary>
     public Action<PowerAction>? Power { get; init; }
 
+    /// <summary>Aide de déverrouillage : ne montre et ne commande que l'écran de connexion, jamais le bureau ni une demande UAC.</summary>
+    public bool LockScreenOnly { get; init; }
+    public uint FirstFrameId { get; init; }
+
     /// <summary>Ouvre un script dans une fenêtre visible de l'utilisateur. Le service le lance sous le compte de l'utilisateur, jamais sous SYSTEM.</summary>
     public ScriptLauncher RunScript { get; init; } = ScriptLaunch.Start;
 }
@@ -44,7 +48,7 @@ public sealed class DesktopSession : IDesktopSession
     private InputInjector? _input;
     private ClipboardSync? _clipboard;
     private volatile bool _stop, _viewChanged;
-    private (DesktopStatus Status, bool CanUnlock)? _reported;
+    private DesktopState? _reported;
     private int _unlocking;
     private uint _frameId;
 
@@ -52,19 +56,21 @@ public sealed class DesktopSession : IDesktopSession
     {
         _send = send;
         _options = options ?? new DesktopSessionOptions();
+        _frameId = _options.FirstFrameId;
         _files = new FileServer(send, _options.FileAccess);
         _supervisor = new Thread(Supervise) { IsBackground = true, Name = "PerrScale capture" };
     }
 
     public void Start()
     {
-        _input = new InputInjector();
-        _clipboard = new ClipboardSync(c => Post(Lane.Bulk, MessageType.Clipboard, c.Write()));
+        _input = new InputInjector(_options.LockScreenOnly ? OnLogonScreen : null);
+        if (!_options.LockScreenOnly) _clipboard = new ClipboardSync(c => Post(Lane.Bulk, MessageType.Clipboard, c.Write()));
         _supervisor.Start();
     }
 
     public async ValueTask HandleAsync(MessageType type, ReadOnlyMemory<byte> body)
     {
+        if (_options.LockScreenOnly && type is not (MessageType.ViewSettings or MessageType.FrameAck or MessageType.Mouse or MessageType.Key or MessageType.ReleaseKeys or MessageType.TypeText or MessageType.Unlock)) return;
         switch (type)
         {
             case MessageType.ViewSettings:
@@ -131,7 +137,9 @@ public sealed class DesktopSession : IDesktopSession
         try
         {
             input.ReleaseAll();
-            if (await UnlockSequence.RunAsync(new LogonScreen(this, input), secret) is { } error)
+            var refusal = _options.SecureAttention is null && OnLogonScreen() && WindowsLock.NeedsSecureAttention()
+                ? "Cet ordinateur exige Ctrl+Alt+Suppr avant le mot de passe : seul le service PerrScale installé peut l'envoyer." : null;
+            if ((refusal ?? await UnlockSequence.RunAsync(new LogonScreen(this, input), secret)) is { } error)
                 await _send(Lane.Control, MessageType.UnlockFailed, Json.Write(new UnlockFailed(error)));
         }
         catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException) { }
@@ -161,10 +169,10 @@ public sealed class DesktopSession : IDesktopSession
 
     private void Report(DesktopStatus status, string? message = null)
     {
-        var canUnlock = status == DesktopStatus.Locked && WindowsLock.IsActive();
-        if (_reported == (status, canUnlock)) return;
-        _reported = (status, canUnlock);
-        Post(Lane.Control, MessageType.DesktopState, Json.Write(new DesktopState(status, message, canUnlock)));
+        var state = new DesktopState(status, message, status == DesktopStatus.Locked && WindowsLock.IsActive());
+        if (_reported == state) return;
+        _reported = state;
+        Post(Lane.Control, MessageType.DesktopState, Json.Write(state));
     }
 
     // ---------------------------------------------------------------- capture
@@ -174,6 +182,7 @@ public sealed class DesktopSession : IDesktopSession
     {
         while (!_stop)
         {
+            if (_options.LockScreenOnly && !OnLogonScreen()) { Report(DesktopStatus.Normal); Thread.Sleep(200); continue; }
             var thread = new Thread(CaptureOnInputDesktop) { IsBackground = true, Name = "PerrScale capture (bureau)" };
             thread.Start();
             thread.Join();
@@ -185,7 +194,9 @@ public sealed class DesktopSession : IDesktopSession
         using var desktop = InputDesktop.Open();
         if (desktop is null || !desktop.Attach())
         {
-            Report(DesktopStatus.SecureUnavailable, "La session Windows est verrouillée ou affiche une demande d'autorisation. Le mode portable ne peut pas accéder à cet écran : activez le service PerrScale sur cet ordinateur pour y accéder.");
+            Report(DesktopStatus.SecureUnavailable, WindowsLock.IsActive()
+                ? "Cet ordinateur est verrouillé. Pour le déverrouiller à distance, il faut avoir activé « déverrouillage à distance » sur l'accueil de son PerrScale avant qu'il se verrouille."
+                : "Windows affiche une demande d'autorisation sur cet ordinateur. Quelqu'un doit y répondre sur place, sauf si le service PerrScale y est installé.");
             Thread.Sleep(400);
             return;
         }
@@ -228,6 +239,7 @@ public sealed class DesktopSession : IDesktopSession
                 using var current = InputDesktop.Open();
                 if (current is null || current.Name != desktopName) return;
                 if (current.IsSecure) Report(DesktopStatus.Locked); // demande UAC ou écran de connexion : même bureau, pas les mêmes possibilités
+                if (_options.LockScreenOnly && !WindowsLock.IsActive()) return;
                 if (!Monitors.Enumerate().SequenceEqual(monitors)) return;
             }
             SendCursor(cursor, view);

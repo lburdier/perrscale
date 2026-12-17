@@ -8,4 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\PerrScale.Host\PerrScale.Host.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PerrScale.Tests" />
+  </ItemGroup>
 </Project>

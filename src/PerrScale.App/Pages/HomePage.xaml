@@ -39,6 +39,13 @@
                 </StackPanel>
             </HeaderedContentControl>
 
+            <HeaderedContentControl x:Name="UnlockSection" Style="{StaticResource Section}" Header="déverrouillage à distance" a:Deco.Icon="lock">
+                <DockPanel>
+                    <Button x:Name="UnlockAction" DockPanel.Dock="Right" Click="OnUnlockAction" VerticalAlignment="Top" Margin="32,0,0,0"/>
+                    <TextBlock x:Name="UnlockText" LineHeight="20"/>
+                </DockPanel>
+            </HeaderedContentControl>
+
             <HeaderedContentControl x:Name="HostNote" Style="{StaticResource Section}" Header="connexions entrantes" a:Deco.Icon="incoming">
                 <DockPanel>
                     <Button x:Name="HostNoteAction" DockPanel.Dock="Right" Click="OnHostNoteAction" VerticalAlignment="Top" Margin="32,0,0,0"/>

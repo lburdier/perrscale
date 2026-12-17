@@ -35,9 +35,19 @@ Il tourne avec les droits du système, ce qui est nécessaire pour l'écran de c
 
 ## Déverrouillage à distance
 
-- Le mot de passe Windows passe par la session chiffrée, et le service le tape sur l'écran de connexion. Le PC distant ne le conserve pas. Son journal note la demande, jamais le mot de passe.
+- Le mot de passe Windows passe par la session chiffrée, et le service (ou l'aide temporaire) le tape sur l'écran de connexion. Le PC distant ne le conserve pas. Son journal note la demande, jamais le mot de passe.
 - Il n'est tapé que si l'écran de connexion est affiché, avec un seul essai, pour ne pas bloquer le compte.
 - Le mémoriser est un choix, décoché d'office. Il est alors chiffré (DPAPI) sur le PC qui contrôle, seulement après une réussite, et oublié au premier échec. Un programme lancé sous votre compte Windows pourrait le lire : ne le mémorisez que sur un PC sûr.
+
+### Sans installer le service
+
+Windows réserve son écran de connexion aux programmes du système. Quand vous activez le déverrouillage en mode portable :
+
+- Windows demande l'accord d'un administrateur, à chaque ouverture de PerrScale.
+- PerrScale crée un service temporaire à partir d'une copie placée dans `C:\Program Files\PerrScale temporaire`, qu'un programme ordinaire ne peut pas modifier. Ce service est marqué aussitôt pour suppression. Il s'arrête avec PerrScale, et la copie est effacée. Après une coupure brutale, le service disparaît au redémarrage, et la copie à la prochaine activation.
+- Cette aide ne montre et ne commande **que l'écran de connexion**. Elle ne donne accès ni au bureau, ni aux fichiers, ni aux demandes d'autorisation Windows : elle ne peut donc pas servir à les accepter à distance.
+- Elle ne parle qu'à la fenêtre PerrScale qui l'a demandée.
+- Tant qu'elle est active, les mises à jour sont proposées mais ne s'installent pas seules.
 
 ## Mode rendu
 

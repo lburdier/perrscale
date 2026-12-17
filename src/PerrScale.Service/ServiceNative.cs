@@ -13,6 +13,7 @@ internal static class ServiceNative
     [DllImport("wtsapi32", SetLastError = true)] public static extern bool WTSLogoffSession(nint server, uint session, bool wait);
     [DllImport("sas")] public static extern void SendSAS(bool asUser);
     [DllImport("kernel32", SetLastError = true)] public static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint processId);
+    [DllImport("kernel32", SetLastError = true)] public static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
     [DllImport("shell32")] private static extern int SHGetKnownFolderPath(in Guid folder, uint flags, SafeAccessTokenHandle token, out nint path);
 
     [DllImport("advapi32", SetLastError = true)] private static extern bool OpenProcessToken(nint process, uint access, out SafeAccessTokenHandle token);

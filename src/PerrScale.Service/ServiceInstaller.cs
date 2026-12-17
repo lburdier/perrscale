@@ -71,7 +71,7 @@ public static class ServiceInstaller
         if (!IsElevated) throw new UnauthorizedAccessException("Droits d'administrateur requis.");
         PrepareDataDirectory();
         Stop();
-        CopyProgram();
+        CopyProgram(ServicePaths.InstallDirectory);
 
         if (!IsInstalled)
             Sc("create", ServicePaths.ServiceName, "binPath=", $"\"{ServicePaths.Executable}\" --service", "start=", "auto", "DisplayName=", "PerrScale - accès distant autorisé");
@@ -132,9 +132,9 @@ public static class ServiceInstaller
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* programme ouvert depuis ce dossier */ }
     }
 
-    public static void Start()
+    internal static void Start(string service = ServicePaths.ServiceName)
     {
-        using var s = new ServiceController(ServicePaths.ServiceName);
+        using var s = new ServiceController(service);
         if (s.Status == ServiceControllerStatus.Running) return;
         s.Start();
         s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(30));
@@ -149,23 +149,25 @@ public static class ServiceInstaller
         Thread.Sleep(2000); // le processus de bureau se termine juste après
     }
 
-    private static void CopyProgram()
+    internal static string CopyProgram(string directory)
     {
         var source = Environment.ProcessPath!;
-        if (string.Equals(Path.GetFullPath(source), ServicePaths.Executable, StringComparison.OrdinalIgnoreCase)) return;
-        Directory.CreateDirectory(ServicePaths.InstallDirectory);
+        var executable = Path.Combine(directory, "PerrScale.exe");
+        if (string.Equals(Path.GetFullPath(source), executable, StringComparison.OrdinalIgnoreCase)) return executable;
+        Directory.CreateDirectory(directory);
         // Exécutable autonome : un seul fichier. Version de développement : tout le dossier de compilation.
         if (File.Exists(Path.ChangeExtension(source, ".dll")))
             foreach (var file in Directory.EnumerateFiles(AppContext.BaseDirectory, "*", SearchOption.AllDirectories))
             {
-                var target = Path.Combine(ServicePaths.InstallDirectory, Path.GetRelativePath(AppContext.BaseDirectory, file));
+                var target = Path.Combine(directory, Path.GetRelativePath(AppContext.BaseDirectory, file));
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Copy(file, target, overwrite: true);
             }
-        else File.Copy(source, ServicePaths.Executable, overwrite: true);
+        else File.Copy(source, executable, overwrite: true);
+        return executable;
     }
 
-    private static void Sc(params string[] arguments)
+    internal static void Sc(params string[] arguments)
     {
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "sc.exe")) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true };
         foreach (var a in arguments) start.ArgumentList.Add(a);

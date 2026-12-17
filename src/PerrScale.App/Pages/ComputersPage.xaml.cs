@@ -30,8 +30,7 @@ public partial class ComputersPage : UserControl, IDisposable
             {
                 Index = $"[{i + 1:00}]", Computer = c, c.Name, Id = DeviceId.Format(c.Id), State = text, StateBrush = App.Brush(brush), StateIcon = Ui.Icon(state),
                 Detail = $"{c.OperatingSystem ?? "Windows"} · {(c.ServiceMode ? "avec service" : "mode portable")}\nDernière connexion : {Ui.Ago(c.LastConnected)}",
-                UnlockVisibility = state == PresenceState.Locked ? Visibility.Visible : Visibility.Collapsed, CanUnlock = c.ServiceMode,
-                UnlockTip = c.ServiceMode ? "Se connecte et saisit votre mot de passe Windows." : "Windows interdit l'écran de connexion au mode portable : installez le service PerrScale sur cet ordinateur (réglages > service Windows).",
+                UnlockVisibility = state == PresenceState.Locked ? Visibility.Visible : Visibility.Collapsed,
                 CanWake = !reachable && c.MacAddresses.Length > 0,
                 WakeTip = reachable ? "Cet ordinateur est déjà allumé." : "Envoie un signal de réveil (Wake-on-LAN) sur ce réseau et par vos autres ordinateurs allumés."
             };

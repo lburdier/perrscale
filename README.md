@@ -37,12 +37,17 @@ Certaines choses sont interdites par Windows à un programme ordinaire. Elles ex
 | Écran éteint, veille automatique empêchée | oui | oui |
 | Fenêtres d'un programme lancé en administrateur | vues, mais pas commandées | oui |
 | Demandes d'autorisation (UAC) | non | oui |
-| Session **verrouillée** : voir l'écran et la déverrouiller | non | oui |
+| Session **verrouillée** : voir l'écran et la déverrouiller | oui, si activé (voir plus bas) | oui |
 | Session **fermée** : s'identifier à l'écran de connexion | non | oui |
 | Connexion par **code** | oui | oui, si PerrScale est ouvert et la session déverrouillée |
+| Ouverture avec Windows | oui, dans les réglages, après l'ouverture de votre session | oui, dès l'allumage du PC |
 | Ctrl+Alt+Suppr | non | oui |
 | Accès après un redémarrage, avant toute ouverture de session | non | oui |
 | PC **en veille** ou éteint | réveil par le réseau | réveil par le réseau |
+
+**Déverrouiller sans installer le service.** Sur le PC à contrôler, activez **accueil > déverrouillage à distance** avant qu'il se verrouille, puis acceptez la demande de Windows. Rien n'est installé : l'aide disparaît quand PerrScale se ferme. Windows redemande donc votre accord à chaque ouverture. Pour ne plus avoir de demande, ou pour accéder au PC après un redémarrage, installez le service.
+
+**Ouvrir PerrScale avec Windows.** Cochez **réglages > cet ordinateur > Ouvrir PerrScale avec Windows**. Il s'ouvre près de l'horloge, sans fenêtre. Vous pouvez aussi le désactiver dans le Gestionnaire des tâches.
 
 **Déverrouiller un PC.** Le bouton **déverrouiller** apparaît dans la barre de contrôle, et dans la liste des ordinateurs si ce PC vous compte parmi ses appareils de confiance. Saisissez votre mot de passe ou code PIN Windows : PerrScale réveille l'écran et le tape pour vous. Vous pouvez le mémoriser pour déverrouiller ensuite en un clic. PerrScale ne contourne jamais Windows, qui vérifie toujours le mot de passe.
 

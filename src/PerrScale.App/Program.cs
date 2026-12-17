@@ -18,6 +18,22 @@ public static class Program
 
         if (args.Contains("--service")) { ServiceBase.Run(new PerrScaleService()); return 0; }
 
+        if (args is [LockScreenHelper.ServiceArgument, var channel, var ownerId]) { ServiceBase.Run(new LockScreenService(channel, int.Parse(ownerId))); return 0; }
+        if (args is [LockScreenHelper.WorkerArgument, var lockPipe, var lockOwner])
+        {
+            try { return Task.Run(() => LockScreenHelper.WorkAsync(lockPipe, int.Parse(lockOwner))).GetAwaiter().GetResult(); }
+            catch (Exception e) when (e is IOException or System.TimeoutException or UnauthorizedAccessException or InvalidDataException) { return 1; }
+        }
+        if (args is [LockScreenHelper.SetupArgument, var setupPipe, var setupOwner])
+        {
+            try { LockScreenHelper.Setup(setupPipe, int.Parse(setupOwner)); return 0; }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or System.ServiceProcess.TimeoutException)
+            {
+                MessageBox.Show("Le déverrouillage à distance n'a pas pu démarrer. " + e.Message, "PerrScale", MessageBoxButton.OK, MessageBoxImage.Error);
+                return 1;
+            }
+        }
+
         var app = new App();
         app.InitializeComponent();
         if (Option("--worker") is { } pipe) return RunWorker(app, pipe);
@@ -46,14 +62,19 @@ public static class Program
         // Deux instances avec la même identité se déconnecteraient mutuellement du serveur.
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(paths.Directory.ToUpperInvariant())))[..16];
         using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PerrScale.Show." + key, out var isFirst);
-        if (!isFirst) { activate.Set(); return 0; }
+        var hidden = args.Contains(Autostart.HiddenArgument);
+        if (!isFirst)
+        {
+            if (!hidden) { Ui.ShareForeground(); activate.Set(); }
+            return 0;
+        }
 
         var core = new AppCore(paths);
         App.ApplyTheme(core.Settings.Theme);
         var window = new MainWindow(core);
         ThreadPool.RegisterWaitForSingleObject(activate, (_, _) => app.Dispatcher.BeginInvoke(window.Reveal), null, Timeout.Infinite, false);
         core.Start();
-        window.Show();
+        if (!hidden) window.Show(); // ouverte avec Windows : l'icône près de l'horloge signale sa présence
         if (Option("--connect") is { } target && Core.Identity.DeviceId.Parse(target) is { } id) core.OpenViewer(id);
         app.Run();
         // Les sessions sont fermées proprement, sans bloquer la sortie si le réseau ne répond plus.

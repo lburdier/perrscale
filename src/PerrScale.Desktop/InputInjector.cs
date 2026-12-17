@@ -19,8 +19,12 @@ public sealed unsafe class InputInjector : IDisposable
     private volatile MonitorInfo _view = new(0, "", 0, 0, 1, 1, true);
     private string? _attached;
 
-    public InputInjector()
+    private readonly Func<bool>? _allowed;
+
+    /// <param name="allowed">Vérifié avant chaque action ; quand il refuse, rien n'est rejoué.</param>
+    public InputInjector(Func<bool>? allowed = null)
     {
+        _allowed = allowed;
         _thread = new Thread(Run) { IsBackground = true, Name = "PerrScale entrées", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
     }
@@ -62,7 +66,7 @@ public sealed unsafe class InputInjector : IDisposable
         foreach (var action in _queue.GetConsumingEnumerable())
         {
             FollowDesktop();
-            action();
+            if (_allowed?.Invoke() != false) action();
         }
         Release();
     }

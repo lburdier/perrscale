@@ -42,8 +42,11 @@ public sealed class UpdateCenter
     public string Message { get; private set; }
     public event Action? Changed;
 
-    /// <summary>Aucune session dans un sens ni dans l'autre, aucun envoi de rendu : redémarrer ne dérange personne.</summary>
-    private bool Idle => _core.Host.Sessions.Count == 0 && !Application.Current.Windows.OfType<ViewerWindow>().Any() && _core.Renders.Items.All(i => i.Sending is null);
+    /// <summary>
+    /// Aucune session dans un sens ni dans l'autre, aucun envoi de rendu : redémarrer ne dérange personne. Avec le déverrouillage
+    /// sans service, un redémarrage redemanderait l'accord de Windows, peut-être en l'absence de l'utilisateur : on propose seulement.
+    /// </summary>
+    private bool Idle => _core.Host.Sessions.Count == 0 && _core.Unlock.State != UnlockState.On && !Application.Current.Windows.OfType<ViewerWindow>().Any() && _core.Renders.Items.All(i => i.Sending is null);
 
     private void Say(string message) { Message = message; Changed?.Invoke(); }
 

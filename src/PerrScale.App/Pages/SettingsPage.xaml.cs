@@ -11,7 +11,7 @@ namespace PerrScale.App.Pages;
 public partial class SettingsPage : UserControl, IDisposable
 {
     private readonly AppCore _core;
-    private readonly bool _ready;
+    private bool _ready;
 
     public SettingsPage(AppCore core)
     {
@@ -26,6 +26,7 @@ public partial class SettingsPage : UserControl, IDisposable
         Direct.IsChecked = s.DirectConnections;
         Accept.IsChecked = s.AcceptConnections;
         Tray.IsChecked = s.CloseToTray;
+        Startup.IsChecked = core.Autostart.Enabled;
         CheckUpdates.IsChecked = s.CheckUpdates;
         InstallUpdates.IsChecked = s.InstallUpdates;
         CheckUpdates.IsEnabled = InstallUpdates.IsEnabled = UpdateButton.IsEnabled = UpdateCenter.Configured;
@@ -38,6 +39,14 @@ public partial class SettingsPage : UserControl, IDisposable
 
     private void Refresh()
     {
+        var wasReady = _ready;
+        _ready = false; // on recopie l'état, ce n'est pas un choix de l'utilisateur
+        UnlockBox.IsChecked = _core.Settings.UnlockWithoutService;
+        _ready = wasReady;
+        UnlockBox.IsEnabled = _core.CanOfferUnlock;
+        UnlockNote.Text = _core.Service is not null ? "Le service installé permet déjà de déverrouiller cet ordinateur."
+            : "Après un redémarrage, quelqu'un doit ouvrir la session Windows une première fois : PerrScale s'ouvre ensuite. Pour y accéder avant, installez le service ci-dessous."
+              + (_core.Settings.UnlockWithoutService && _core.CanOfferUnlock ? "\n" + _core.Unlock.Message : "");
         UpdateText.Text = $"Version {UpdateCenter.Current}. {_core.Updates.Message}";
         UpdateButton.Content = _core.Updates.Available is null ? "chercher maintenant" : "installer et redémarrer";
         var installed = _core.Service is not null;
@@ -83,6 +92,9 @@ public partial class SettingsPage : UserControl, IDisposable
     {
         if (_ready) _core.UpdateSettings(s => s with { DirectConnections = Direct.IsChecked == true, AcceptConnections = Accept.IsChecked == true, CloseToTray = Tray.IsChecked == true, CheckUpdates = CheckUpdates.IsChecked == true, InstallUpdates = InstallUpdates.IsChecked == true });
     }
+
+    private void OnStartup(object sender, RoutedEventArgs e) { if (_ready) _core.Autostart.Enabled = Startup.IsChecked == true; }
+    private void OnUnlock(object sender, RoutedEventArgs e) { if (_ready) _core.SetUnlockWithoutService(UnlockBox.IsChecked == true); }
 
     private void OnName(object sender, RoutedEventArgs e)
     {

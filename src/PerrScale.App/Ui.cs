@@ -1,8 +1,10 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using PerrScale.Core.Security;
@@ -13,6 +15,28 @@ namespace PerrScale.App;
 /// <summary>Libellés et petits éléments partagés par les fenêtres.</summary>
 internal static class Ui
 {
+    [DllImport("user32")] private static extern bool AllowSetForegroundWindow(int process);
+    [DllImport("user32")] private static extern nint GetForegroundWindow();
+    [DllImport("user32")] private static extern bool ShowWindow(nint window, int command);
+
+    /// <summary>L'utilisateur vient de lancer ce processus : il cède son droit de passer devant à la fenêtre déjà ouverte.</summary>
+    public static void ShareForeground() => AllowSetForegroundWindow(-1);
+
+    /// <summary>Affiche la fenêtre devant les autres, qu'elle soit masquée, réduite ou recouverte.</summary>
+    public static void BringToFront(Window w)
+    {
+        w.Show();
+        var handle = new WindowInteropHelper(w).Handle;
+        const int restore = 9;
+        if (w.WindowState == WindowState.Minimized) ShowWindow(handle, restore); // rend aussi l'état agrandi d'avant la réduction
+        w.Activate();
+        if (GetForegroundWindow() == handle || w.Topmost) return;
+        // Windows réserve le premier plan au programme en cours d'utilisation. Passer un instant « toujours visible »
+        // place au moins la fenêtre au-dessus des autres, sans voler le clavier.
+        w.Topmost = true;
+        w.Topmost = false;
+    }
+
     public static readonly (SessionPermissions Flag, string Label)[] Permissions =
     [
         (SessionPermissions.ViewScreen, "Voir l'écran"),

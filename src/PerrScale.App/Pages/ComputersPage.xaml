@@ -19,7 +19,7 @@
                                 <a:TightText Text="{Binding Name}" Size="27" Tracking="-0.02" Fit="True" HorizontalAlignment="Left"/>
                                 <TextBlock Text="{Binding Id}" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"/>
                                 <WrapPanel Margin="0,12,0,0">
-                                    <Button Style="{StaticResource Link}" Content="déverrouiller" a:Deco.Icon="lock" Tag="{Binding Computer}" Click="OnUnlock" Visibility="{Binding UnlockVisibility}" IsEnabled="{Binding CanUnlock}" Margin="0,0,18,0" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding UnlockTip}"/>
+                                    <Button Style="{StaticResource Link}" Content="déverrouiller" a:Deco.Icon="lock" Tag="{Binding Computer}" Click="OnUnlock" Visibility="{Binding UnlockVisibility}" Margin="0,0,18,0" ToolTip="Se connecte et saisit votre mot de passe Windows."/>
                                     <Button Style="{StaticResource Link}" Content="réveiller" a:Deco.Icon="bolt" Tag="{Binding Computer}" Click="OnWake" IsEnabled="{Binding CanWake}" Margin="0,0,18,0" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding WakeTip}"/>
                                     <Button Style="{StaticResource Link}" Content="renommer" a:Deco.Icon="pencil" Tag="{Binding Computer}" Click="OnRename" Margin="0,0,18,0"/>
                                     <Button Style="{StaticResource Link}" Content="retirer" a:Deco.Icon="cross" Tag="{Binding Computer}" Click="OnRemove"/>

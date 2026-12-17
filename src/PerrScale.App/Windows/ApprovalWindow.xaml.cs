@@ -39,8 +39,7 @@ public partial class ApprovalWindow : Window
     {
         var w = new ApprovalWindow(kind, peerId, peerName);
         ct.Register(() => w.Dispatcher.BeginInvoke(w.Close));
-        w.Show();
-        w.Activate();
+        Ui.BringToFront(w);
         return w._answer.Task;
     }
 

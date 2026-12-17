@@ -66,6 +66,8 @@ public sealed record AppSettings
     public string? SwissTransferToken { get; init; }
     public bool CheckUpdates { get; init; } = true;
     public bool InstallUpdates { get; init; }
+    /// <summary>Demande à chaque ouverture l'accord de Windows pour l'aide de déverrouillage.</summary>
+    public bool UnlockWithoutService { get; init; }
     public Core.Rendering.RenderJob[] Renders { get; init; } = [];
 
     public static AppSettings Load(string path)
@@ -99,13 +101,15 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
         Identity = LoadIdentity(paths);
         Audit = new AuditLog(paths.Audit);
         HostConfig = new HostConfigStore(paths.HostConfig, new DpapiProtector(false));
-        Host = new HostEngine(Identity, HostConfig, Audit, new HostEngineOptions { Approval = this });
+        Host = new HostEngine(Identity, HostConfig, Audit, new HostEngineOptions { Approval = this, DesktopFactory = c => Unlock!.Link.CreateSession(c) });
         Host.SessionsChanged += () => OnUi(() => { _banner.Show([.. Host.Sessions.Select(s => s.PeerName)]); Changed?.Invoke(); });
         Host.AccessCodeChanged += () => OnUi(() => Changed?.Invoke());
         HostConfig.Changed += _ => OnUi(() => Changed?.Invoke());
         Renders = new RenderCenter(this);
         Health = new HealthCenter(paths);
         Updates = new UpdateCenter(this);
+        Unlock = new UnlockCenter(this);
+        Autostart = new Autostart(paths == AppPaths.Resolve(null) ? null : paths.Directory);
         _banner.DisconnectRequested += () => _ = Host.DisconnectAllAsync("Déconnecté par la personne devant l'ordinateur.");
     }
 
@@ -130,6 +134,8 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
     public RenderCenter Renders { get; }
     public HealthCenter Health { get; }
     public UpdateCenter Updates { get; }
+    public UnlockCenter Unlock { get; }
+    public Autostart Autostart { get; }
 
     /// <summary>
     /// Non null quand le service est installé : c'est alors lui qui reçoit les connexions permanentes. Cette fenêtre ne garde
@@ -141,13 +147,25 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
 
     public event Action? Changed;
 
-    private static void OnUi(Action action) => Application.Current?.Dispatcher.BeginInvoke(action);
+    internal void Notify() => Changed?.Invoke();
+    internal void OnUi(Action action) => Application.Current?.Dispatcher.BeginInvoke(action);
 
     public void Start()
     {
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.PowerModeChanged += OnPowerMode;
         RestartSignaling();
+        Autostart.Repair();
+        if (Settings.UnlockWithoutService && CanOfferUnlock) Unlock.Enable();
+    }
+
+    /// <summary>Inutile avec le service, qui voit déjà l'écran de connexion, ou si cet ordinateur n'accepte personne.</summary>
+    public bool CanOfferUnlock => Service is null && HostsConnections;
+
+    public void SetUnlockWithoutService(bool wanted)
+    {
+        UpdateSettings(s => s with { UnlockWithoutService = wanted });
+        if (wanted && CanOfferUnlock) Unlock.Enable(); else Unlock.Disable();
     }
 
     public void UpdateSettings(Func<AppSettings, AppSettings> change)
@@ -179,6 +197,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
         Host.AttendedOnly = Service is not null;
         if (HostsConnections) { if (Host.AccessCode is null) Host.RegenerateAccessCode(); }
         else Host.DisableAccessCode();
+        if (!CanOfferUnlock) Unlock.Disable();
 
         if (ServerEndpoint.Normalize(Settings.ServerUrl) is { } url)
         {
@@ -229,7 +248,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
         // Une fenêtre par ordinateur, autant d'ordinateurs que l'on veut.
         if (Application.Current.Windows.OfType<ViewerWindow>().FirstOrDefault(v => v.TargetId == id) is { } open)
         {
-            if (!open.Ended) { open.Activate(); if (unlock) open.Unlock(); return; }
+            if (!open.Ended) { Ui.BringToFront(open); if (unlock) open.Unlock(); return; }
             open.Close();
         }
         new ViewerWindow(this, id, code, unlock).Show();
@@ -267,6 +286,7 @@ public sealed class AppCore : IHostApproval, IAsyncDisposable
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.PowerModeChanged -= OnPowerMode;
         await Host.DisposeAsync();
+        await Unlock.DisposeAsync();
         if (_signaling is not null) await _signaling.DisposeAsync();
         HostConfig.Dispose();
     }

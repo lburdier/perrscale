@@ -163,6 +163,7 @@ public sealed class Icon : Animated
         ["info"] = () => [Still("M1.5,1.5 H14.5 V14.5 H1.5 Z M8,7 V12"), Blink("M7.2,4 H8.8 V5.6 H7.2 Z", 0, true)],
         ["bolt"] = () => [Trace("M9,0.5 L3,9 H7.5 L6.5,15.5 L13,6.5 H8.5 Z")],
         ["pencil"] = () => [Swing("M1.5,14.5 L2.5,10.5 L11.5,1.5 L14.5,4.5 L5.5,13.5 Z M9.5,3.5 L12.5,6.5", -10, 1.5, 14.5)],
+        ["minimize"] = () => [Shift("M2.5,12.5 H13.5", 0, 2)],
         ["cross"] = () => [Spin("M3,3 L13,13 M13,3 L3,13", 90)],
         ["bars"] = () => [Trace("M1.5,14.5 V11"), Trace("M5.5,14.5 V8", 0.15), Trace("M9.5,14.5 V5", 0.3), Trace("M13.5,14.5 V1.5", 0.45)],
         ["keyboard"] = () => [Still("M0.5,3.5 H15.5 V12.5 H0.5 Z"), Blink("M3,6.5 H4.5 M9,6.5 H10.5"), Blink("M6,6.5 H7.5 M12,6.5 H13.5", 0.3), Trace("M4.5,9.5 H11.5")],

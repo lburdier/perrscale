@@ -36,9 +36,7 @@ public partial class MainWindow : Window
 
     public void Reveal()
     {
-        Show();
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        Activate();
+        Ui.BringToFront(this);
     }
 
     public void Navigate(string page)

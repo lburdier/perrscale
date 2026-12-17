@@ -39,7 +39,7 @@ public partial class HomePage : UserControl, IDisposable
         HostNote.Visibility = Show(code is null || _core.Service is not null);
         if (_core.Service is not null)
         {
-            HostNoteText.Text = "Le service PerrScale reçoit les connexions, même session verrouillée ou fermée. Connectez-vous avec le mot de passe permanent ou depuis un appareil de confiance. Le code, lui, ne fonctionne que tant que cette fenêtre est ouverte et la session déverrouillée.";
+            HostNoteText.Text = "Le service PerrScale reçoit les connexions, même session verrouillée ou fermée. Connectez-vous avec le mot de passe permanent ou depuis un appareil de confiance. Le code, lui, ne fonctionne que tant que cette fenêtre est ouverte.";
             HostNoteAction.Content = "voir les accès";
         }
         else
@@ -47,6 +47,11 @@ public partial class HomePage : UserControl, IDisposable
             HostNoteText.Text = "Cet ordinateur refuse toutes les connexions entrantes.";
             HostNoteAction.Content = "accepter les connexions";
         }
+
+        UnlockSection.Visibility = Show(_core.CanOfferUnlock);
+        UnlockText.Text = _core.Unlock.Message;
+        UnlockAction.Content = _core.Unlock.State switch { UnlockState.On => "désactiver", UnlockState.Refused or UnlockState.Failed => "réessayer", _ => "activer" };
+        UnlockAction.IsEnabled = _core.Unlock.State != UnlockState.Asking;
 
         var sessions = _core.Host.Sessions;
         SessionItems.ItemsSource = sessions.Select(s => new
@@ -68,6 +73,8 @@ public partial class HomePage : UserControl, IDisposable
         if (_core.Service is not null) _navigate("access");
         else _core.UpdateSettings(s => s with { AcceptConnections = true });
     }
+
+    private void OnUnlockAction(object sender, RoutedEventArgs e) => _core.SetUnlockWithoutService(_core.Unlock.State != UnlockState.On);
 
     private void OnTargetKey(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) OnConnect(sender, e); }
 
